@@ -1,0 +1,88 @@
+import { readFileSync } from "node:fs";
+import { FEED_PANELS } from "./fixtures.js";
+import { expect, test } from "./test.js";
+
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+const total = FEED_PANELS.length;
+
+test("all panels render live data", async ({ page, open, panel }) => {
+  await open();
+  for (const title of FEED_PANELS) await expect(panel(title).locator(".card-status"), title).toHaveText("LIVE");
+  await expect(page.locator(".card-status")).toHaveCount(total);
+  await expect(page.locator(".header-status")).toHaveText(`${total}/${total} FEEDS LIVE`);
+  await expect(page.locator(".header-sub")).toContainText(`v${version}`);
+
+  await expect(panel("Weather — Sofia")).toContainText("Partly cloudy");
+  await expect(panel("World Clock")).toContainText("13:00:");
+  await expect(panel("ISS Live Tracker")).toContainText("12.3456°");
+  await expect(panel("Humans in Space")).toContainText("Ada Example");
+  await expect(panel("Seismic Activity — 24h (M2.5+)")).toContainText("Hualien");
+  await expect(panel("Space Weather — 7 Days")).toContainText("Class M1.2");
+  await expect(panel("Next SpaceX Launch")).toContainText("Starlink Group 12-34");
+  await expect(panel("Solar Times — Sofia")).toContainText("15h 20m");
+  await expect(panel("Near-Earth Objects — Today").locator(".neo-row").first()).toContainText("2020 QX9");
+  await expect(panel("World Population — Estimate").locator(".pop-number")).toHaveText(/^8,\d{3},\d{3},\d{3}$/);
+  await expect(panel("Space Fact").locator(".space-fact")).not.toBeEmpty();
+  await expect(panel("Visitor Log").locator(".visitor-count")).toHaveText("1");
+  await expect(panel("NASA — Astronomy Picture of the Day").getByRole("img", { name: "A Test Nebula" })).toBeVisible();
+});
+
+test("429 from every source leaves the page up with failed panels", async ({ page, mocks, open, panel }) => {
+  for (const mock of Object.values(mocks)) mock.status = 429;
+  await open();
+  for (const title of FEED_PANELS) await expect(panel(title).locator(".card-status"), title).toHaveText("ERR");
+  await expect(page.locator(".header-status")).toHaveText(`0/${total} FEEDS LIVE · ${total} FAILED`);
+  await expect(panel("World Clock")).toContainText("SOFIA");
+});
+
+test("a render crash stays in its panel", async ({ page, mocks, open, panel }) => {
+  // Loads fine, but React cannot render an object as text.
+  mocks.crew.json = { people: [{ name: { first: "Ada" }, iss: true }] };
+  await open();
+  await expect(panel("Humans in Space")).toContainText("This panel failed");
+  await expect(panel("Humans in Space").locator(".card-status")).toHaveText("ERR");
+  await expect(page.locator(".header-status")).toHaveText(`${total - 1}/${total} FEEDS LIVE · 1 FAILED`);
+});
+
+test("a feed that fails after a good reply keeps its data, goes stale and recovers", async ({ page, mocks, open, panel }) => {
+  const iss = panel("ISS Live Tracker");
+  await open();
+  await expect(iss.locator(".card-status")).toHaveText("LIVE");
+
+  mocks.iss.status = 500;
+  await page.clock.runFor(11 * 1000);
+  await expect(iss.locator(".card-status")).toHaveText("STALE · 0m ago");
+  await expect(iss).toContainText("12.3456°");
+  await expect(page.locator(".header-status")).toHaveText(`${total - 1}/${total} FEEDS LIVE · 1 STALE`);
+
+  mocks.iss.status = 200;
+  await page.clock.runFor(16 * 1000);
+  await expect(iss.locator(".card-status")).toHaveText("LIVE");
+});
+
+test("both fonts load from this site and reach the SVG labels", async ({ page, open, panel }) => {
+  await open();
+  await expect(panel("ISS Live Tracker").locator("svg text").first()).toBeVisible();
+  const { loaded, used } = await page.evaluate(async () => {
+    const plain = family => family.replaceAll('"', "");
+    await document.fonts.ready;
+    return {
+      loaded: [...document.fonts].filter(f => f.status === "loaded").map(f => plain(f.family)),
+      used: [...document.querySelectorAll("svg text")].map(t => plain(getComputedStyle(t).fontFamily)),
+    };
+  });
+  expect(new Set(loaded)).toEqual(new Set(["Orbitron", "Share Tech Mono"]));
+  expect(used.filter(family => !loaded.includes(family))).toEqual([]);
+});
+
+for (const width of [390, 900, 1400]) {
+  test(`no horizontal overflow at ${width} px`, async ({ page, open }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open();
+    await expect(page.locator(".header-status")).toHaveText(`${total}/${total} FEEDS LIVE`);
+    // The page hides its overflow, so also look for cards wider than their content box.
+    const tooWide = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".card")]
+      .filter(el => el.scrollWidth > el.clientWidth).map(el => `${el.querySelector(".card-title")?.textContent}: ${el.scrollWidth} > ${el.clientWidth}`));
+    expect(tooWide).toEqual([]);
+  });
+}

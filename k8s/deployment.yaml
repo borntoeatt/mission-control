@@ -18,6 +18,25 @@ spec:
         # to show pod status on the dashboard tile.
         app.kubernetes.io/name: mission-control
     spec:
+      # The page never talks to the Kubernetes API.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101    # "nginx" in the image
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+        sysctls:
+          # Lets a non-root process listen on port 80.
+          - name: net.ipv4.ip_unprivileged_port_start
+            value: "0"
+      volumes:
+        # nginx config with the key, and the API cache. Not memory-backed: that
+        # would count against the memory limit.
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
       containers:
         - name: mission-control
           # CI (.github/workflows/docker.yml) rewrites this digest after each
@@ -37,6 +56,22 @@ spec:
               port: 80
             initialDelaySeconds: 10
             periodSeconds: 30
+          env:
+            # Without this secret the image uses NASA's public DEMO_KEY.
+            - name: NASA_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: mission-control-nasa
+                  key: api-key
+                  optional: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             requests:
               cpu: 10m

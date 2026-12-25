@@ -1,0 +1,128 @@
+# Inner layer, reachable only from inside the pod. Rendered at start-up, because
+# it holds the NASA key.
+server {
+    listen 127.0.0.1:8081;
+
+    # nginx puts the full upstream URL, key included, in the error lines about a
+    # failed upstream. So no error log here; the access log below shows failures.
+    error_log  /dev/null emerg;
+    access_log /dev/stdout api_upstream;
+
+    # Names are looked up per request, so nginx also starts when DNS is down.
+    # No IPv6: a pod without an IPv6 route would fail on every second address.
+    resolver         ${NGINX_LOCAL_RESOLVERS} ipv6=off;
+    resolver_timeout 5s;
+
+    proxy_ssl_server_name         on;
+    proxy_ssl_verify              on;
+    proxy_ssl_verify_depth        4;
+    proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+
+    proxy_pass_request_headers off;
+    proxy_pass_request_body    off;
+    proxy_set_header Content-Length  "";
+    proxy_set_header Accept-Encoding "";
+    proxy_set_header Accept          "application/json";
+    proxy_set_header User-Agent      "nginx-api-cache";
+    # One try per request, so that the request budget holds.
+    proxy_next_upstream   off;
+    proxy_connect_timeout 5s;
+    proxy_send_timeout    5s;
+    proxy_read_timeout    10s;
+    proxy_ignore_client_abort on;
+
+    proxy_cache     api;
+    proxy_cache_key "inner:$uri:$api_day";
+    # The outer layer decides when to ask again. Here a copy expires at once and
+    # is only kept to fall back on.
+    proxy_cache_valid 200 1s;
+    proxy_cache_use_stale error timeout invalid_header updating
+                          http_403 http_404 http_429 http_500 http_502 http_503 http_504;
+    proxy_cache_lock         on;
+    proxy_cache_lock_timeout 60s;
+    proxy_cache_lock_age     60s;
+    proxy_ignore_headers X-Accel-Redirect X-Accel-Expires X-Accel-Limit-Rate X-Accel-Buffering
+                         X-Accel-Charset Expires Cache-Control Set-Cookie Vary;
+    limit_req zone=api_retry;
+
+    proxy_hide_header Set-Cookie;
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Credentials;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Expose-Headers;
+    proxy_hide_header Access-Control-Max-Age;
+    # We send our own version of these.
+    proxy_hide_header Cache-Control;
+    proxy_hide_header Expires;
+    proxy_hide_header Pragma;
+    proxy_hide_header Vary;
+    proxy_hide_header Strict-Transport-Security;
+    proxy_hide_header Content-Security-Policy;
+    proxy_hide_header X-Frame-Options;
+    proxy_hide_header X-Content-Type-Options;
+    proxy_hide_header Referrer-Policy;
+    proxy_hide_header Permissions-Policy;
+    proxy_hide_header X-Cache-Status;
+    proxy_hide_header X-Fetched-At;
+    # These can carry the request URL, and so the key.
+    proxy_hide_header Location;
+    proxy_hide_header Content-Location;
+    proxy_hide_header Link;
+
+    # NASA's asteroid feed repeats the key in its "links", so blank it out.
+    # gunzip: the filter cannot see into a compressed answer.
+    gzip             off;
+    gunzip           on;
+    sub_filter       "${NASA_API_KEY}" "REDACTED";
+    sub_filter_once  off;
+    sub_filter_types *;
+
+    # Never pass on an error or a redirect as it came. "=" sends the status that
+    # @failed returns.
+    proxy_intercept_errors on;
+    error_page 300 301 302 303 304 307 308
+               400 401 402 403 404 405 406 408 409 410 421 422 425 429 451
+               500 501 502 503 504 520 521 522 523 524 525 526 530 = @failed;
+
+    # $status and friends are read when the headers go out, so this fits both a
+    # good answer and @failed.
+    add_header X-Accel-Expires $api_ttl always;
+    add_header X-Inner-Status  $upstream_cache_status always;
+    # The API's own Date header, stored with the copy, so it keeps the original
+    # time on later hits and stale answers.
+    add_header X-Fetched-At    $upstream_http_date;
+
+    # A variable in proxy_pass is what makes nginx look the name up at run time.
+    set $nasa     api.nasa.gov;
+    set $launches ll.thespacedevs.com;
+
+    location = /apod {
+        proxy_pass "https://$nasa/planetary/apod?api_key=${NASA_API_KEY}";
+    }
+    location = /neo {
+        proxy_pass "https://$nasa/neo/rest/v1/feed?start_date=$api_day&end_date=$api_day&api_key=${NASA_API_KEY}";
+    }
+    # Without dates DONKI returns the last 30 days.
+    location = /flr {
+        proxy_pass "https://$nasa/DONKI/FLR?api_key=${NASA_API_KEY}";
+    }
+    location = /gst {
+        proxy_pass "https://$nasa/DONKI/GST?api_key=${NASA_API_KEY}";
+    }
+    location = /cme {
+        proxy_pass "https://$nasa/DONKI/CME?api_key=${NASA_API_KEY}";
+    }
+    location = /launches {
+        proxy_pass "https://$launches/2.3.0/launches/upcoming/?limit=5&lsp__name=SpaceX";
+    }
+    location / {
+        return 404;
+    }
+
+    # 503, because Cloudflare may replace a 502 or 504 with a page of its own.
+    location @failed {
+        default_type application/json;
+        return 503 '{"error":"upstream unavailable"}';
+    }
+}

@@ -7,13 +7,38 @@ Homelab ops dashboard pulling live data from free public APIs.
 
 ## Data Sources
 
-| Panel | API | Refresh |
-|-------|-----|---------|
+| Panel | Source | Refresh |
+|-------|--------|---------|
 | Weather (Sofia) | [Open-Meteo](https://open-meteo.com/) | 5 min |
-| Crypto Ticker | [CoinGecko](https://www.coingecko.com/en/api) | 5 min |
-| NASA APOD | [NASA API](https://api.nasa.gov/) (DEMO_KEY) | on load |
-| Humans in Space | [corquaid ISS APIs](https://github.com/corquaid/international-space-station-APIs) (updated by its maintainer, not real time) | on load |
-| World Clock | Browser JS | 1 sec |
+| ISS Live Tracker | [Where the ISS at?](https://wheretheiss.at/w/developer) | 10 sec |
+| Humans in Space | [corquaid ISS APIs](https://github.com/corquaid/international-space-station-APIs) (updated by its maintainer, not real time) | 6 hours |
+| Seismic Activity | [USGS](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php), M2.5+ in the last 24 hours | 5 min |
+| Space Weather | [NASA DONKI](https://api.nasa.gov/) (DEMO_KEY) | 6 hours |
+| Next SpaceX Launch | [The Space Devs](https://thespacedevs.com/llapi) | 30 min |
+| Solar Times (Sofia) | [Sunrise-Sunset](https://sunrise-sunset.org/api) | 1 hour |
+| Near-Earth Objects | [NASA NeoWs](https://api.nasa.gov/) (DEMO_KEY) | 6 hours |
+| Astronomy Picture of the Day | [NASA APOD](https://api.nasa.gov/) (DEMO_KEY) | 6 hours |
+| World Clock, World Population, Space Fact, Visitor Log | Computed in the browser | live |
+
+`DEMO_KEY` allows only 50 requests a day, so the NASA panels refresh rarely.
+
+## Develop
+
+Needs Node 22.22.2 or newer.
+
+```bash
+npm ci
+npm run dev        # dev server with live reload
+npm test           # unit tests
+npm run build      # production build in dist/
+npm run test:e2e   # browser tests against the build, with every API mocked
+```
+
+The browser tests need Chromium once: `npx playwright install chromium`.
+
+Each panel is one file in `src/panels/`, and `src/App.jsx` puts them on the page.
+Location, API key and refresh times are in `src/config.js`. The version shown in
+the app comes from `package.json`.
 
 ## Deploy
 

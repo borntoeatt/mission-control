@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mission-control
+  labels:
+    app: mission-control
+    app.kubernetes.io/name: mission-control
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mission-control
+  template:
+    metadata:
+      labels:
+        app: mission-control
+        # Homepage's Kubernetes integration matches pods by this label
+        # to show pod status on the dashboard tile.
+        app.kubernetes.io/name: mission-control
+    spec:
+      containers:
+        - name: mission-control
+          # CI (.github/workflows/docker.yml) rewrites this digest after each
+          # build; Argo CD then rolls it out. Don't edit it by hand.
+          image: dporkov/mission-control@sha256:c02cf9ee377836916439c3c6fa8a11f10e8ab47fabc9624c9b4a928a28fe2bd7
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+          # Without probes, a new image whose server never listens on :80 would
+          # still show Healthy in Argo CD.
+          readinessProbe:
+            tcpSocket:
+              port: 80
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi

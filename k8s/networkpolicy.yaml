@@ -1,0 +1,23 @@
+# Only Traefik may reach the app, on its port; no other pod in the cluster can.
+# k3s enforces this with its built-in policy controller. Kubelet probes are not
+# affected.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mission-control
+spec:
+  podSelector:
+    matchLabels:
+      app: mission-control
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 80

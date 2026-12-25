@@ -6,7 +6,7 @@ const before = minutes => new Date(Date.parse(NOW) - minutes * 60 * 1000);
 
 export const FEED_PANELS = [
   "Weather — Sofia", "ISS Live Tracker", "Humans in Space", "Seismic Activity — 24h (M2.5+)", "Space Weather — 7 Days",
-  "Next SpaceX Launch", "Solar Times — Sofia", "Near-Earth Objects — Today", "NASA — Astronomy Picture of the Day",
+  "ISS Passes — Sofia", "Aurora Forecast", "Next SpaceX Launch", "Solar Times — Sofia", "Near-Earth Objects — Today", "NASA — Astronomy Picture of the Day",
 ];
 
 const quake = (mag, place, minutes, lon, lat) => ({ properties: { mag, place, time: before(minutes).getTime() }, geometry: { coordinates: [lon, lat, 10] } });
@@ -27,6 +27,14 @@ export const FEEDS = {
         weather_code: [2, 2, 1, 1, 3, 61, 61, 3, 2, 1, 0, 0],
       },
     },
+  },
+  // Before `iss`, whose address is a prefix of this one. The epoch is moved to NOW.
+  tle: { url: "https://api.wheretheiss.at/v1/satellites/25544/tles", json: {
+    line1: "1 25544U 98067A   26166.20000000  .00006471  00000+0  12131-3 0  9991", line2: "2 25544  51.6325  76.9731 0006649 163.5751 196.5455 15.49982212601296",
+  } },
+  kp: {
+    url: "https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json",
+    json: Array.from({ length: 40 }, (_, i) => ({ time_tag: new Date(Date.parse("2026-06-13T00:00:00Z") + i * 3 * 3600e3).toISOString().slice(0, 19), kp: [1.33, 2, 2.67, 5.33, 3][i % 5], observed: i < 20 ? "observed" : "predicted", noaa_scale: null })),
   },
   iss: { url: "https://api.wheretheiss.at/v1/satellites/25544", json: { latitude: 12.3456, longitude: -45.6789, altitude: 420.5, velocity: 27580.3, visibility: "daylight" } },
   crew: {

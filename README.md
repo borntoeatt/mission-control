@@ -18,7 +18,9 @@ Homelab ops dashboard pulling live data from free public APIs.
 | Solar Times (Sofia) | [Sunrise-Sunset](https://sunrise-sunset.org/api) | 1 hour |
 | Near-Earth Objects | [NASA NeoWs](https://api.nasa.gov/), through our cache | 1 hour |
 | Astronomy Picture of the Day | [NASA APOD](https://api.nasa.gov/), through our cache | 1 hour |
-| World Clock, World Population, Space Fact, Visitor Log | Computed in the browser | live |
+| ISS Passes (Sofia) | Orbit data from [Where the ISS at?](https://wheretheiss.at/w/developer), computed in the browser | 1 hour |
+| Aurora Forecast | [NOAA SWPC](https://www.swpc.noaa.gov/) Kp index | 1 hour |
+| World Clock, Space Fact | Computed in the browser | live |
 
 ### API cache
 
@@ -28,6 +30,10 @@ When an API fails, the last good copy is served and the panel shows STALE with i
 
 To use your own [free NASA key](https://api.nasa.gov/), set the `NASA_API_KEY` environment variable on the container. The key never reaches the browser.
 `nginx/test.sh <image>` tests the cache against a mock API. It needs Docker and curl.
+
+## Wall display
+
+The FULL SCREEN button hides the browser and keeps the screen awake where the browser allows it. From 1700 px wide the panels form three rows, and in full screen they all fit on a 1920x1080 display.
 
 ## Develop
 
@@ -41,6 +47,7 @@ npm run build      # production build in dist/
 npm run test:e2e   # browser tests against the build, with every API mocked
 ```
 
+`node scripts/build-coastline.mjs` rebuilds the map outlines from Natural Earth data.
 The browser tests need Chromium once: `npx playwright install chromium`.
 
 Each panel is one file in `src/panels/`, and `src/App.jsx` puts them on the page.

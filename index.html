@@ -264,15 +264,12 @@ function ISSTracker() {
 
 function AstronautsCard() {
   const [data,setData]=useState(null);const [err,setErr]=useState(false);
-  useEffect(()=>{fetch("http://api.open-notify.org/astros.json").then(r=>r.json()).then(d=>{if(d.people)setData(d);else setErr(true);}).catch(()=>{
-    // Fallback if open-notify is down
-    setData({number:12,people:[{name:"Loading...",craft:"ISS"}]});
-  });},[]);
+  useEffect(()=>{fetch("https://raw.githubusercontent.com/corquaid/international-space-station-APIs/main/JSON/people-in-space.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{if(d.people?.length>0)setData(d.people.map(p=>({name:p.name,craft:p.iss?"ISS":p.spacecraft})));else setErr(true);}).catch(()=>setErr(true));},[]);
   return (<Card title="Humans in Space" status={data?"LIVE":err?"ERR":"..."}>
     {data?(<div>
-      <div className="astro-count">{data.number}</div>
+      <div className="astro-count">{data.length}</div>
       <div className="astro-label">ASTRONAUTS IN ORBIT</div>
-      <div className="astro-list">{data.people.map((p,i)=>(<div className="astro-row" key={i}><span className="astro-name">👨‍🚀 {p.name}</span><span className="astro-craft">{p.craft}</span></div>))}</div>
+      <div className="astro-list">{data.map((p,i)=>(<div className="astro-row" key={i}><span className="astro-name">👨‍🚀 {p.name}</span><span className="astro-craft">{p.craft}</span></div>))}</div>
     </div>):<div style={{color:"#556",fontSize:13}}>{err?"⚠ Failed":"Loading..."}</div>}</Card>);
 }
 
@@ -476,7 +473,7 @@ function App() {
       <VisitorCard />
       <APODCard />
     </div>
-    <div className="footer">OPEN-METEO · NASA · USGS · WHERETHEISS · SPACEDEVS · OPEN-NOTIFY · SUNRISE-SUNSET · ALL FREE APIs</div>
+    <div className="footer">OPEN-METEO · NASA · USGS · WHERETHEISS · SPACEDEVS · CORQUAID ISS APIs · SUNRISE-SUNSET · ALL FREE APIs</div>
   </div>);
 }
 

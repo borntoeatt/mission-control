@@ -22,7 +22,8 @@ spec:
     spec:
       containers:
         - name: mission-control
-          image: dporkov/mission-control:latest
+          # CI rewrites this digest after each build; Argo CD then rolls it out.
+          image: dporkov/mission-control@sha256:c6c1e901e4fdac119ceb373ed918d6b6ed35a740abddf17e52be641e55690139
           ports:
             - containerPort: 80
           resources:

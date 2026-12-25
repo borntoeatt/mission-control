@@ -3,6 +3,24 @@ name: Build & Push Docker Image
 on:
   push:
     branches: [main]
+    # Files that never end up in the image. KEEP IN SYNC with the pathspec in
+    # the "Pin new digest" step below.
+    paths-ignore:
+      - 'k8s.yaml'
+      - 'argocd-app.yaml'
+      - 'deploy.sh'
+      - '**.md'
+
+permissions:
+  contents: write   # to commit the new image digest into k8s.yaml
+
+# Builds on main queue up instead of overlapping.
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: dporkov/mission-control   # must match k8s.yaml
 
 jobs:
   build:
@@ -10,13 +28,62 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: docker/setup-buildx-action@v4
+
       - uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - uses: docker/build-push-action@v5
+        id: build
         with:
           context: .
           push: true
-          tags: dporkov/mission-control:latest
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+      # Argo CD deploys whatever digest is in k8s.yaml on main, so record the
+      # freshly pushed image there. A push made with GITHUB_TOKEN does not
+      # trigger workflows, and k8s.yaml is path-ignored anyway.
+      - name: Pin new digest in k8s.yaml
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          if ! [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "Build returned no valid digest: '$DIGEST'" >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch -q origin main
+            # If a newer commit that changes the image is already on main, its
+            # own run pins the newer image. Pinning ours would roll back.
+            newer=$(git log --format=%H "$GITHUB_SHA..FETCH_HEAD" -- . \
+              ':!k8s.yaml' ':!argocd-app.yaml' ':!deploy.sh' ':!*.md')
+            if [ -n "$newer" ]; then
+              echo "A newer image-producing commit is on main; its run pins the digest. Skipping."
+              exit 0
+            fi
+            # Edit main's current copy of the file, not the trigger commit's.
+            git checkout -q --force FETCH_HEAD
+            sed -i -E "s|(image: ${IMAGE})[:@].*|\1@${DIGEST}|" k8s.yaml
+            if ! grep -q "image: ${IMAGE}@${DIGEST}" k8s.yaml; then
+              echo "Could not find the image line in k8s.yaml." >&2
+              exit 1
+            fi
+            if git diff --quiet -- k8s.yaml; then
+              echo "Digest already pinned; nothing to commit."
+              exit 0
+            fi
+            git commit -q -m "k8s: deploy ${GITHUB_SHA::7} (${DIGEST::19}…)" -- k8s.yaml
+            # A concurrent push to main rejects this one; redo it on the new tip.
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push rejected (main moved); retrying ($attempt/3)."
+          done
+          echo "Could not pin the digest after 3 attempts." >&2
+          exit 1

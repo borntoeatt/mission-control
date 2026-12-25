@@ -21,12 +21,14 @@
     .blink-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; animation: blink 1.4s ease-in-out infinite; }
     .blink-green { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
     .blink-orange { background: #f59e42; box-shadow: 0 0 6px #f59e42; }
+    .blink-red { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
 
     .dashboard { padding: 24px 28px; animation: fadeIn 0.6s ease; }
     .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid #111822; padding-bottom: 14px; margin-bottom: 24px; }
     .header-title { font-size: 22px; font-family: 'Orbitron', sans-serif; color: #00ffc8; font-weight: 700; letter-spacing: 4px; text-shadow: 0 0 20px #00ffc833; }
     .header-sub { font-size: 11px; color: #3a4a5a; letter-spacing: 2px; margin-top: 4px; }
     .header-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #22c55e; letter-spacing: 1px; }
+    .header-status.degraded { color: #f59e42; }
 
     .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
     @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, 1fr); } .span-3 { grid-column: span 2 !important; } }
@@ -40,7 +42,9 @@
     .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
     .card-title { font-size: 11px; letter-spacing: 3px; color: #5a6a7a; text-transform: uppercase; }
     .card-status { font-size: 9px; letter-spacing: 1px; display: flex; align-items: center; }
-    .card-status.live { color: #0f0; } .card-status.err { color: #f80; } .card-status.loading { color: #556; }
+    .card-status.live { color: #0f0; } .card-status.stale { color: #f59e42; } .card-status.err { color: #ef4444; } .card-status.loading { color: #556; }
+    .card-message { color: #778; font-size: 13px; }
+    .partial-note { font-size: 10px; color: #f59e42; margin-top: 8px; }
 
     .stat-label { font-size: 10px; letter-spacing: 2px; color: #667; text-transform: uppercase; }
     .stat-value { font-size: 26px; font-weight: 700; font-family: 'Orbitron', sans-serif; }
@@ -51,8 +55,9 @@
     .weather-temp { font-size: 36px; font-family: 'Orbitron', sans-serif; color: #00ffc8; font-weight: 700; text-shadow: 0 0 18px #00ffc844; line-height: 1; }
     .weather-desc { font-size: 12px; color: #667; margin-top: 2px; }
     .weather-stats { display: flex; gap: 24px; margin-bottom: 12px; }
-    .hourly-chart { display: flex; align-items: flex-end; gap: 3px; height: 80px; margin-top: 8px; }
+    .hourly-chart { display: flex; align-items: stretch; gap: 3px; height: 110px; margin-top: 8px; }
     .hourly-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .hourly-track { flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; }
     .hourly-bar { width: 100%; border-radius: 2px 2px 0 0; min-height: 4px; background: linear-gradient(180deg, #00ffc8 0%, #00ffc833 100%); }
     .hourly-temp { font-size: 9px; color: #8892a4; font-family: 'Orbitron', sans-serif; }
     .hourly-time { font-size: 8px; color: #445; letter-spacing: 1px; }
@@ -146,22 +151,28 @@
 </head>
 <body>
 <div id="root"></div>
-<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone@8.1.9/babel.min.js" crossorigin></script>
 <script type="text/babel">
-const { useState, useEffect, useRef, useMemo } = React;
+const { useState, useEffect, useRef, useMemo, useContext, createContext } = React;
 
+const MINUTE = 60 * 1000, HOUR = 60 * MINUTE;
 const CONFIG = {
-  weatherLat: 42.6977, weatherLon: 23.3219, weatherCity: "Sofia",
-  refreshInterval: 5 * 60 * 1000,
-  issRefreshInterval: 10 * 1000,
+  lat: 42.6977, lon: 23.3219, city: "Sofia", timeZone: "Europe/Sofia",
   nasaKey: "DEMO_KEY",
-  populationBase: 8200000000, populationRate: 2.3,
+  // The NASA panels cost 5 requests per refresh and DEMO_KEY allows 50 a day.
+  refresh: { iss: 10 * 1000, weather: 5 * MINUTE, quakes: 5 * MINUTE, launch: 30 * MINUTE, sun: HOUR, crew: 6 * HOUR, nasa: 6 * HOUR },
+  requestTimeout: 15 * 1000,
+  // Estimate: about 8.2 billion in mid-2024, growing by about 2.3 people a second.
+  population: { base: 8200000000, at: Date.UTC(2024, 6, 1), perSecond: 2.3 },
 };
 const fmt = n => (n < 10 ? `0${n}` : `${n}`);
+const timeIn = (tz, date, seconds) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(seconds && { second: "2-digit" }) }).format(date);
+const dayIn = (tz, date = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+const ago = t => { const m = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / MINUTE)); return m < 60 ? `${m}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
 const clockZones = [{label:"SOFIA",tz:"Europe/Sofia"},{label:"UTC",tz:"UTC"},{label:"NEW YORK",tz:"America/New_York"},{label:"TOKYO",tz:"Asia/Tokyo"}];
-const weatherCodes = {0:{icon:"☀️",label:"Clear sky"},1:{icon:"🌤",label:"Mainly clear"},2:{icon:"⛅",label:"Partly cloudy"},3:{icon:"☁️",label:"Overcast"},45:{icon:"🌫",label:"Fog"},48:{icon:"🌫",label:"Rime fog"},51:{icon:"🌦",label:"Light drizzle"},53:{icon:"🌦",label:"Drizzle"},55:{icon:"🌧",label:"Dense drizzle"},61:{icon:"🌧",label:"Slight rain"},63:{icon:"🌧",label:"Rain"},65:{icon:"🌧",label:"Heavy rain"},71:{icon:"🌨",label:"Slight snow"},73:{icon:"🌨",label:"Snow"},75:{icon:"❄️",label:"Heavy snow"},80:{icon:"🌦",label:"Rain showers"},81:{icon:"🌧",label:"Heavy showers"},95:{icon:"⛈",label:"Thunderstorm"}};
+const weatherCodes = {0:{icon:"☀️",label:"Clear sky"},1:{icon:"🌤",label:"Mainly clear"},2:{icon:"⛅",label:"Partly cloudy"},3:{icon:"☁️",label:"Overcast"},45:{icon:"🌫",label:"Fog"},48:{icon:"🌫",label:"Rime fog"},51:{icon:"🌦",label:"Light drizzle"},53:{icon:"🌦",label:"Drizzle"},55:{icon:"🌧",label:"Dense drizzle"},56:{icon:"🌧",label:"Freezing drizzle"},57:{icon:"🌧",label:"Dense freezing drizzle"},61:{icon:"🌧",label:"Slight rain"},63:{icon:"🌧",label:"Rain"},65:{icon:"🌧",label:"Heavy rain"},66:{icon:"🌧",label:"Freezing rain"},67:{icon:"🌧",label:"Heavy freezing rain"},71:{icon:"🌨",label:"Slight snow"},73:{icon:"🌨",label:"Snow"},75:{icon:"❄️",label:"Heavy snow"},77:{icon:"🌨",label:"Snow grains"},80:{icon:"🌦",label:"Rain showers"},81:{icon:"🌧",label:"Heavy showers"},82:{icon:"🌧",label:"Violent showers"},85:{icon:"🌨",label:"Snow showers"},86:{icon:"❄️",label:"Heavy snow showers"},95:{icon:"⛈",label:"Thunderstorm"},96:{icon:"⛈",label:"Thunderstorm, hail"},99:{icon:"⛈",label:"Thunderstorm, heavy hail"}};
 const SPACE_FACTS = [
   "A day on Venus is longer than its year — 243 Earth days to rotate, but only 225 to orbit the Sun.",
   "Neutron stars are so dense that a teaspoon would weigh about 6 billion tons.",
@@ -185,39 +196,121 @@ const SPACE_FACTS = [
   "The Andromeda galaxy is approaching us at about 110 km per second.",
 ];
 
-function Card({ title, status, children, className="" }) {
-  const sc = status==="LIVE"?"live":status==="ERR"?"err":"loading";
-  const dc = status==="LIVE"?"blink-green":"blink-orange";
-  return (<div className={`card ${className}`}><div className="card-header"><span className="card-title">{title}</span>
-    {status && <span className={`card-status ${sc}`}><span className={`blink-dot ${dc}`}/>{status}</span>}</div>{children}</div>);
+async function fetchJson(url, signal) {
+  const res = await fetch(url, { signal });
+  if (!res.ok) { const e = new Error(`HTTP ${res.status} from ${new URL(url).host}`); e.status = res.status; throw e; }
+  return res.json();
 }
 
-function WeatherCard() {
-  const [data,setData]=useState(null); const [hourly,setHourly]=useState(null); const [err,setErr]=useState(false);
-  const load=()=>{fetch(`https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.weatherLat}&longitude=${CONFIG.weatherLon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,apparent_temperature&hourly=temperature_2m,weather_code&timezone=auto&forecast_hours=12`).then(r=>r.json()).then(d=>{setData(d.current);if(d.hourly)setHourly(d.hourly.time.map((t,i)=>({time:new Date(t).getHours(),temp:Math.round(d.hourly.temperature_2m[i]),code:d.hourly.weather_code[i]})));setErr(false);}).catch(()=>setErr(true));};
-  useEffect(()=>{load();const iv=setInterval(load,CONFIG.refreshInterval);return()=>clearInterval(iv);},[]);
-  const wc=data?weatherCodes[data.weather_code]||{icon:"🌍",label:"Unknown"}:null;
-  const range=useMemo(()=>{if(!hourly)return{min:0,max:30};const t=hourly.map(h=>h.temp);return{min:Math.min(...t)-2,max:Math.max(...t)+2};},[hourly]);
-  return (<Card title={`Weather — ${CONFIG.weatherCity}`} status={data?"LIVE":err?"ERR":"..."} className="span-2">
-    {data?(<div><div className="weather-main"><span className="weather-icon">{wc.icon}</span><div><div className="weather-temp">{Math.round(data.temperature_2m)}°C</div><div className="weather-desc">{wc.label} · Feels {Math.round(data.apparent_temperature)}°C</div></div></div>
-      <div className="weather-stats"><div><div className="stat-label">Humidity</div><div><span className="stat-value" style={{color:"#38bdf8",fontSize:20}}>{data.relative_humidity_2m}</span><span className="stat-unit">%</span></div></div><div><div className="stat-label">Wind</div><div><span className="stat-value" style={{color:"#f59e42",fontSize:20}}>{data.wind_speed_10m}</span><span className="stat-unit">km/h</span></div></div></div>
-      {hourly&&(<div><div className="stat-label" style={{marginBottom:6}}>12h Forecast</div><div className="hourly-chart">{hourly.map((h,i)=>{const r=range.max-range.min;const pct=r>0?((h.temp-range.min)/r)*100:50;const fc=weatherCodes[h.code]||{icon:"🌍"};return(<div className="hourly-bar-wrap" key={i}><div className="hourly-icon">{fc.icon}</div><div className="hourly-temp">{h.temp}°</div><div style={{flex:1,width:'100%',display:'flex',alignItems:'flex-end'}}><div className="hourly-bar" style={{height:`${Math.max(pct,8)}%`,width:'100%'}}/></div><div className="hourly-time">{fmt(h.time)}</div></div>);})}</div></div>)}
-    </div>):<div style={{color:"#556",fontSize:13}}>{err?"⚠ Failed to fetch":"Loading..."}</div>}</Card>);
+// Loads data now and then every refreshMs. A failed load keeps the last good
+// data and is retried sooner, with growing pauses (not after a 429, which
+// would only burn more of the quota). `load` gets a fetchJson that is aborted
+// on timeout, and must throw when the reply is not usable.
+function useApi(load, refreshMs) {
+  const [state, setState] = useState({ data: null, updatedAt: null, failed: false });
+  useEffect(() => {
+    let stopped = false, timer, ctrl, failures = 0;
+    const run = async () => {
+      let wait = refreshMs;
+      ctrl = new AbortController();
+      const timeout = setTimeout(() => ctrl.abort(), CONFIG.requestTimeout);
+      try {
+        const data = await load(url => fetchJson(url, ctrl.signal));
+        if (stopped) return;
+        failures = 0;
+        setState({ data, updatedAt: Date.now(), failed: false });
+      } catch (e) {
+        if (stopped) return;
+        console.warn("Feed failed:", e.message);
+        const longest = Math.max(refreshMs, 5 * MINUTE);
+        wait = e.status === 429 ? longest : Math.min(15 * 1000 * 2 ** failures, longest);
+        failures++;
+        setState(s => ({ ...s, failed: true }));
+      } finally { clearTimeout(timeout); }
+      timer = setTimeout(run, wait);
+    };
+    run();
+    return () => { stopped = true; clearTimeout(timer); ctrl?.abort(); };
+  }, []);
+  const status = state.data ? (state.failed ? "STALE" : "LIVE") : state.failed ? "ERR" : "LOADING";
+  return { ...state, status };
+}
+
+// Feed panels report their status here, so the header can show the real total.
+const FeedContext = createContext(() => {});
+
+// Contains a crash to the panel it happened in. New data gets a new chance.
+class Boundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(e) { console.error("Panel crashed:", e); this.props.onCrash?.(true); }
+  componentDidUpdate(prev) {
+    if (this.state.failed && prev.resetKey !== this.props.resetKey) { this.setState({ failed: false }); this.props.onCrash?.(false); }
+  }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
+const STATUS_STYLE = { LIVE: ["live", "blink-green"], STALE: ["stale", "blink-orange"], ERR: ["err", "blink-red"], LOADING: ["loading", "blink-orange"] };
+
+function Card({ title, status, note, children, className = "" }) {
+  const [textClass, dotClass] = STATUS_STYLE[status] || [];
+  return (<div className={`card ${className}`}><div className="card-header"><span className="card-title">{title}</span>
+    {status && <span className={`card-status ${textClass}`}><span className={`blink-dot ${dotClass}`}/>{status === "LOADING" ? "..." : status}{note && ` · ${note}`}</span>}</div>
+    <Boundary fallback={<div className="card-message">⚠ This panel failed</div>}>{children}</Boundary></div>);
+}
+
+// A card fed by an API. `Body` renders the loaded data.
+function FeedCard({ title, className, load, refreshMs, Body }) {
+  const { data, updatedAt, status: feedStatus } = useApi(load, refreshMs);
+  const [crashed, setCrashed] = useState(false);
+  const status = crashed ? "ERR" : feedStatus;
+  const report = useContext(FeedContext);
+  useEffect(() => { report(title, status); }, [status]);
+  return (<Card title={title} status={status} className={className} note={status === "STALE" ? ago(updatedAt) : null}>
+    {data ? <Boundary resetKey={updatedAt} onCrash={setCrashed} fallback={<div className="card-message">⚠ This panel failed</div>}><Body data={data}/></Boundary>
+      : <div className="card-message">{status === "ERR" ? "⚠ No data from the source, retrying" : "Loading..."}</div>}</Card>);
+}
+
+const loadWeather = async getJson => {
+  const d = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.lat}&longitude=${CONFIG.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,apparent_temperature&hourly=temperature_2m,weather_code&timezone=auto&forecast_hours=12`);
+  if (!d.current) throw new Error("Weather: no current conditions");
+  // Times are already local to the city, for example "2026-12-25T22:00".
+  return { ...d.current, hourly: (d.hourly?.time || []).map((t, i) => ({ hour: t.slice(11, 13), temp: Math.round(d.hourly.temperature_2m[i]), code: d.hourly.weather_code[i] })) };
+};
+function WeatherBody({ data }) {
+  const wc = weatherCodes[data.weather_code] || { icon: "🌍", label: "Unknown" };
+  const temps = data.hourly.map(h => h.temp), min = Math.min(...temps) - 2, max = Math.max(...temps) + 2;
+  return (<div><div className="weather-main"><span className="weather-icon">{wc.icon}</span><div><div className="weather-temp">{Math.round(data.temperature_2m)}°C</div><div className="weather-desc">{wc.label} · Feels {Math.round(data.apparent_temperature)}°C</div></div></div>
+    <div className="weather-stats"><div><div className="stat-label">Humidity</div><div><span className="stat-value" style={{color:"#38bdf8",fontSize:20}}>{data.relative_humidity_2m}</span><span className="stat-unit">%</span></div></div><div><div className="stat-label">Wind</div><div><span className="stat-value" style={{color:"#f59e42",fontSize:20}}>{data.wind_speed_10m}</span><span className="stat-unit">km/h</span></div></div></div>
+    {data.hourly.length > 0 && (<div><div className="stat-label" style={{marginBottom:6}}>12h Forecast</div><div className="hourly-chart">{data.hourly.map((h, i) => (
+      <div className="hourly-bar-wrap" key={i}><div className="hourly-icon">{(weatherCodes[h.code] || { icon: "🌍" }).icon}</div><div className="hourly-temp">{h.temp}°</div><div className="hourly-track"><div className="hourly-bar" style={{height:`${((h.temp - min) / (max - min)) * 100}%`}}/></div><div className="hourly-time">{h.hour}</div></div>))}</div></div>)}
+  </div>);
 }
 
 function WorldClock() {
-  const [now,setNow]=useState(new Date());
-  useEffect(()=>{const i=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(i);},[]);
-  return (<Card title="World Clock" status="LIVE"><div className="clocks">{clockZones.map(z=>{const d=new Date(now.toLocaleString("en-US",{timeZone:z.tz}));return(<div key={z.label}><div className="clock-label">{z.label}</div><div className={`clock-time ${z.label==="SOFIA"?"primary":""}`}>{fmt(d.getHours())}:{fmt(d.getMinutes())}:{fmt(d.getSeconds())}</div></div>);})}</div></Card>);
+  const [now, setNow] = useState(new Date());
+  useEffect(() => { const i = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(i); }, []);
+  return (<Card title="World Clock"><div className="clocks">{clockZones.map(z => (<div key={z.label}><div className="clock-label">{z.label}</div><div className={`clock-time ${z.label === "SOFIA" ? "primary" : ""}`}>{timeIn(z.tz, now, true)}</div></div>))}</div></Card>);
 }
 
-function ISSTracker() {
-  const [pos,setPos]=useState(null);const [trail,setTrail]=useState([]);const [err,setErr]=useState(false);
-  const load=()=>{fetch("https://api.wheretheiss.at/v1/satellites/25544").then(r=>r.json()).then(d=>{const pt={lat:d.latitude,lon:d.longitude};setPos({...pt,alt:d.altitude,vel:d.velocity,vis:d.visibility});setTrail(p=>[...p.slice(-30),pt]);setErr(false);}).catch(()=>setErr(true));};
-  useEffect(()=>{load();const iv=setInterval(load,CONFIG.issRefreshInterval);return()=>clearInterval(iv);},[]);
-  const toX=lon=>((lon+180)/360)*800,toY=lat=>((90-lat)/180)*400;
-  return (<Card title="ISS Live Tracker" status={pos?"LIVE":err?"ERR":"..."} className="span-2">
-    {pos?(<div><div style={{borderRadius:4,overflow:'hidden'}}><svg viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg" style={{background:'#080c12',display:'block'}}>
+const toX = lon => ((lon + 180) / 360) * 800, toY = lat => ((90 - lat) / 180) * 400;
+
+const loadIss = async getJson => {
+  const d = await getJson("https://api.wheretheiss.at/v1/satellites/25544");
+  if (![d.latitude, d.longitude, d.altitude, d.velocity].every(Number.isFinite)) throw new Error("ISS: no position");
+  return { lat: d.latitude, lon: d.longitude, alt: d.altitude, vel: d.velocity, vis: d.visibility };
+};
+// Splits the trail where the ISS crosses the 180° line, so no line is drawn
+// across the whole map.
+const trailSegments = points => points.reduce((segments, p, i) => {
+  if (i === 0 || Math.abs(p.lon - points[i - 1].lon) > 180) segments.push([]);
+  segments[segments.length - 1].push(p);
+  return segments;
+}, []);
+function IssBody({ data: pos }) {
+  const [trail, setTrail] = useState([]);
+  useEffect(() => { setTrail(t => [...t.slice(-30), pos]); }, [pos]);
+  return (<div><div style={{borderRadius:4,overflow:'hidden'}}><svg viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg" style={{background:'#080c12',display:'block'}}>
       {[...Array(7)].map((_,i)=><line key={`h${i}`} x1="0" y1={i*66.6} x2="800" y2={i*66.6} stroke="#111822" strokeWidth="0.5"/>)}
       {[...Array(9)].map((_,i)=><line key={`v${i}`} x1={i*100} y1="0" x2={i*100} y2="400" stroke="#111822" strokeWidth="0.5"/>)}
       <line x1="0" y1="200" x2="800" y2="200" stroke="#1a2332" strokeWidth="1" strokeDasharray="4,4"/>
@@ -228,12 +321,12 @@ function ISSTracker() {
       <text x="550" y="160" fill="#1a2332" fontSize="10" fontFamily="Share Tech Mono">ASIA</text>
       <text x="600" y="280" fill="#1a2332" fontSize="10" fontFamily="Share Tech Mono">OCEANIA</text>
       <text x="240" y="300" fill="#1a2332" fontSize="10" fontFamily="Share Tech Mono">S.AMERICA</text>
-      {trail.length>1&&<polyline points={trail.map(p=>`${toX(p.lon)},${toY(p.lat)}`).join(' ')} fill="none" stroke="#ff3c3c" strokeWidth="1.5" opacity="0.4"/>}
+      {trailSegments(trail).map((seg, i) => <polyline key={i} points={seg.map(p => `${toX(p.lon)},${toY(p.lat)}`).join(' ')} fill="none" stroke="#ff3c3c" strokeWidth="1.5" opacity="0.4"/>)}
       <circle cx={toX(pos.lon)} cy={toY(pos.lat)} r="10" fill="#ff3c3c" opacity="0.15" style={{animation:'pulse 2s infinite'}}/>
       <circle cx={toX(pos.lon)} cy={toY(pos.lat)} r="4" fill="#ff3c3c" style={{animation:'issGlow 2s infinite'}}/>
       <text x={toX(pos.lon)+10} y={toY(pos.lat)-8} fill="#ff6b6b" fontSize="9" fontFamily="Orbitron">ISS</text>
-      <circle cx={toX(23.32)} cy={toY(42.70)} r="3" fill="#00ffc8" opacity="0.8"/>
-      <text x={toX(23.32)+6} y={toY(42.70)+3} fill="#00ffc855" fontSize="8" fontFamily="Share Tech Mono">SOFIA</text>
+      <circle cx={toX(CONFIG.lon)} cy={toY(CONFIG.lat)} r="3" fill="#00ffc8" opacity="0.8"/>
+      <text x={toX(CONFIG.lon)+6} y={toY(CONFIG.lat)+3} fill="#00ffc855" fontSize="8" fontFamily="Share Tech Mono">{CONFIG.city.toUpperCase()}</text>
     </svg></div>
     <div className="iss-info">
       <div><div className="stat-label">Lat</div><div style={{color:'#ff6b6b',fontSize:14,fontFamily:'Orbitron'}}>{pos.lat.toFixed(4)}°</div></div>
@@ -241,140 +334,154 @@ function ISSTracker() {
       <div><div className="stat-label">Alt</div><div style={{color:'#8892a4',fontSize:14,fontFamily:'Orbitron'}}>{pos.alt.toFixed(1)} km</div></div>
       <div><div className="stat-label">Speed</div><div style={{color:'#8892a4',fontSize:14,fontFamily:'Orbitron'}}>{pos.vel.toFixed(0)} km/h</div></div>
       <div><div className="stat-label">Vis</div><div style={{color:pos.vis==='daylight'?'#f59e42':'#38bdf8',fontSize:14,fontFamily:'Orbitron'}}>{pos.vis||'N/A'}</div></div>
-    </div></div>):<div style={{color:"#556",fontSize:13}}>{err?"⚠ Failed":"Loading..."}</div>}</Card>);
+    </div></div>);
 }
 
-function AstronautsCard() {
-  const [data,setData]=useState(null);const [err,setErr]=useState(false);
-  useEffect(()=>{fetch("https://raw.githubusercontent.com/corquaid/international-space-station-APIs/main/JSON/people-in-space.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(d=>{if(d.people?.length>0)setData(d.people.map(p=>({name:p.name,craft:p.iss?"ISS":p.spacecraft})));else setErr(true);}).catch(()=>setErr(true));},[]);
-  return (<Card title="Humans in Space" status={data?"LIVE":err?"ERR":"..."}>
-    {data?(<div>
-      <div className="astro-count">{data.length}</div>
-      <div className="astro-label">ASTRONAUTS IN ORBIT</div>
-      <div className="astro-list">{data.map((p,i)=>(<div className="astro-row" key={i}><span className="astro-name">👨‍🚀 {p.name}</span><span className="astro-craft">{p.craft}</span></div>))}</div>
-    </div>):<div style={{color:"#556",fontSize:13}}>{err?"⚠ Failed":"Loading..."}</div>}</Card>);
+const loadCrew = async getJson => {
+  const d = await getJson("https://raw.githubusercontent.com/corquaid/international-space-station-APIs/main/JSON/people-in-space.json");
+  if (!d.people?.length) throw new Error("Crew: empty list");
+  return d.people.map(p => ({ name: p.name, craft: p.iss ? "ISS" : p.spacecraft }));
+};
+function CrewBody({ data }) {
+  return (<div>
+    <div className="astro-count">{data.length}</div>
+    <div className="astro-label">ASTRONAUTS IN ORBIT</div>
+    <div className="astro-list">{data.map((p,i)=>(<div className="astro-row" key={i}><span className="astro-name">👨‍🚀 {p.name}</span><span className="astro-craft">{p.craft}</span></div>))}</div>
+  </div>);
 }
 
-function SunriseSunsetCard() {
-  const [data,setData]=useState(null);const [err,setErr]=useState(false);const [now,setNow]=useState(new Date());
-  useEffect(()=>{fetch(`https://api.sunrise-sunset.org/json?lat=${CONFIG.weatherLat}&lng=${CONFIG.weatherLon}&formatted=0`).then(r=>r.json()).then(d=>{if(d.results)setData(d.results);else setErr(true);}).catch(()=>setErr(true));},[]);
-  useEffect(()=>{const iv=setInterval(()=>setNow(new Date()),60000);return()=>clearInterval(iv);},[]);
-  const fmtTime=iso=>{const d=new Date(iso);return `${fmt(d.getHours())}:${fmt(d.getMinutes())}`;};
-  const getDayLength=()=>{if(!data)return'--';const s=parseInt(data.day_length);const h=Math.floor(s/3600);const m=Math.floor((s%3600)/60);return`${h}h ${m}m`;};
-  const getSunProgress=()=>{if(!data)return 0;const rise=new Date(data.sunrise).getTime();const set=new Date(data.sunset).getTime();const n=now.getTime();if(n<=rise)return 0;if(n>=set)return 100;return((n-rise)/(set-rise))*100;};
-  return (<Card title="Solar Times — Sofia" status={data?"LIVE":err?"ERR":"..."}>
-    {data?(<div>
-      <div className="sun-times">
-        <div className="sun-time"><div className="sun-time-val" style={{color:'#f59e42'}}>🌅 {fmtTime(data.sunrise)}</div><div className="sun-time-label">Sunrise</div></div>
-        <div className="sun-time"><div className="sun-time-val" style={{color:'#fbbf24'}}>☀️ {fmtTime(data.solar_noon)}</div><div className="sun-time-label">Solar Noon</div></div>
-        <div className="sun-time"><div className="sun-time-val" style={{color:'#ff6b35'}}>🌇 {fmtTime(data.sunset)}</div><div className="sun-time-label">Sunset</div></div>
-      </div>
-      <div className="sun-bar"><div className="sun-bar-fill" style={{width:'100%'}}/><div className="sun-bar-now" style={{left:`${getSunProgress()}%`}}/></div>
-      <div style={{display:'flex',justifyContent:'space-between',fontSize:8,color:'#445',letterSpacing:1}}>
-        <span>SUNRISE</span><span>SOLAR NOON</span><span>SUNSET</span>
-      </div>
-      <div className="sun-info">
-        <div className="sun-info-item"><div className="sun-info-val">{getDayLength()}</div><div className="sun-info-label">Day Length</div></div>
-        <div className="sun-info-item"><div className="sun-info-val">{fmtTime(data.civil_twilight_begin)}</div><div className="sun-info-label">Dawn</div></div>
-        <div className="sun-info-item"><div className="sun-info-val">{fmtTime(data.civil_twilight_end)}</div><div className="sun-info-label">Dusk</div></div>
-      </div>
-    </div>):<div style={{color:"#556",fontSize:13}}>{err?"⚠ Failed":"Loading..."}</div>}</Card>);
+const loadSun = async getJson => {
+  const d = await getJson(`https://api.sunrise-sunset.org/json?lat=${CONFIG.lat}&lng=${CONFIG.lon}&formatted=0&date=${dayIn(CONFIG.timeZone)}`);
+  if (d.status !== "OK" || !d.results) throw new Error("Sun: no results");
+  return d.results;
+};
+function SunBody({ data }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const iv = setInterval(() => setNow(Date.now()), MINUTE); return () => clearInterval(iv); }, []);
+  const time = iso => timeIn(CONFIG.timeZone, new Date(iso));
+  const rise = new Date(data.sunrise).getTime(), set = new Date(data.sunset).getTime();
+  const progress = Math.min(100, Math.max(0, ((now - rise) / (set - rise)) * 100));
+  const minutes = Math.floor(Number(data.day_length) / 60);
+  return (<div>
+    <div className="sun-times">
+      <div className="sun-time"><div className="sun-time-val" style={{color:'#f59e42'}}>🌅 {time(data.sunrise)}</div><div className="sun-time-label">Sunrise</div></div>
+      <div className="sun-time"><div className="sun-time-val" style={{color:'#fbbf24'}}>☀️ {time(data.solar_noon)}</div><div className="sun-time-label">Solar Noon</div></div>
+      <div className="sun-time"><div className="sun-time-val" style={{color:'#ff6b35'}}>🌇 {time(data.sunset)}</div><div className="sun-time-label">Sunset</div></div>
+    </div>
+    <div className="sun-bar"><div className="sun-bar-fill" style={{width:'100%'}}/><div className="sun-bar-now" style={{left:`${progress}%`}}/></div>
+    <div style={{display:'flex',justifyContent:'space-between',fontSize:8,color:'#445',letterSpacing:1}}>
+      <span>SUNRISE</span><span>SOLAR NOON</span><span>SUNSET</span>
+    </div>
+    <div className="sun-info">
+      <div className="sun-info-item"><div className="sun-info-val">{Math.floor(minutes / 60)}h {minutes % 60}m</div><div className="sun-info-label">Day Length</div></div>
+      <div className="sun-info-item"><div className="sun-info-val">{time(data.civil_twilight_begin)}</div><div className="sun-info-label">Dawn</div></div>
+      <div className="sun-info-item"><div className="sun-info-val">{time(data.civil_twilight_end)}</div><div className="sun-info-label">Dusk</div></div>
+    </div>
+  </div>);
 }
 
-function NEOCard() {
-  const [neos,setNeos]=useState(null);const [err,setErr]=useState(false);
-  useEffect(()=>{
-    const today=new Date().toISOString().split('T')[0];
-    fetch(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${today}&end_date=${today}&api_key=${CONFIG.nasaKey}`)
-      .then(r=>r.json()).then(d=>{
-        if(d.near_earth_objects){
-          const list=Object.values(d.near_earth_objects).flat().slice(0,6).map(n=>({
-            name:n.name.replace(/[()]/g,''),
-            diameter:Math.round((n.estimated_diameter.meters.estimated_diameter_min+n.estimated_diameter.meters.estimated_diameter_max)/2),
-            distance:parseFloat(n.close_approach_data[0]?.miss_distance?.lunar||0).toFixed(1),
-            velocity:Math.round(parseFloat(n.close_approach_data[0]?.relative_velocity?.kilometers_per_hour||0)),
-            hazardous:n.is_potentially_hazardous_asteroid,
-          }));
-          setNeos(list);
-        } else setErr(true);
-      }).catch(()=>setErr(true));
-  },[]);
-  return (<Card title="Near-Earth Objects — Today" status={neos?"LIVE":err?"ERR":"..."}>
-    {neos?(<div>
-      <div style={{fontSize:10,color:'#556',letterSpacing:1,marginBottom:8,textAlign:'center'}}>☄️ {neos.length} ASTEROIDS PASSING NEAR EARTH</div>
-      {neos.map((n,i)=>(<div className="neo-row" key={i}>
-        <span className="neo-name">🪨 {n.name}</span>
-        <span className="neo-size">{n.diameter}m</span>
-        <span className="neo-dist">{n.distance} LD</span>
-        <span className={`neo-hazard ${n.hazardous?'yes':'no'}`}>{n.hazardous?'HAZARD':'SAFE'}</span>
-      </div>))}
-    </div>):<div style={{color:"#556",fontSize:13}}>{err?"⚠ NASA rate limited":"Loading..."}</div>}</Card>);
+const loadNeos = async getJson => {
+  const today = dayIn("UTC");
+  const d = await getJson(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${today}&end_date=${today}&api_key=${CONFIG.nasaKey}`);
+  if (!d.near_earth_objects) throw new Error("NEO: no list");
+  return Object.values(d.near_earth_objects).flat().map(n => ({
+    name: n.name.replace(/[()]/g, ''),
+    diameter: Math.round((n.estimated_diameter.meters.estimated_diameter_min + n.estimated_diameter.meters.estimated_diameter_max) / 2),
+    distance: parseFloat(n.close_approach_data[0]?.miss_distance?.lunar),
+    hazardous: n.is_potentially_hazardous_asteroid,
+  })).filter(n => Number.isFinite(n.distance)).sort((a, b) => a.distance - b.distance);
+};
+function NeoBody({ data }) {
+  const closest = data.slice(0, 6);
+  return (<div>
+    <div style={{fontSize:10,color:'#556',letterSpacing:1,marginBottom:8,textAlign:'center'}}>☄️ {data.length} ASTEROIDS PASSING NEAR EARTH{data.length > closest.length && ` · CLOSEST ${closest.length}`}</div>
+    {closest.map((n,i)=>(<div className="neo-row" key={i}>
+      <span className="neo-name">🪨 {n.name}</span>
+      <span className="neo-size">{n.diameter}m</span>
+      <span className="neo-dist">{n.distance.toFixed(1)} LD</span>
+      <span className={`neo-hazard ${n.hazardous?'yes':'no'}`}>{n.hazardous?'HAZARD':'SAFE'}</span>
+    </div>))}
+  </div>);
 }
 
-function SpaceWeatherCard() {
-  const [events,setEvents]=useState(null);const [err,setErr]=useState(false);
-  useEffect(()=>{
-    const end=new Date().toISOString().split('T')[0];
-    const start=new Date(Date.now()-7*86400000).toISOString().split('T')[0];
-    Promise.all([
-      fetch(`https://api.nasa.gov/DONKI/FLR?startDate=${start}&endDate=${end}&api_key=${CONFIG.nasaKey}`).then(r=>r.json()).catch(()=>[]),
-      fetch(`https://api.nasa.gov/DONKI/GST?startDate=${start}&endDate=${end}&api_key=${CONFIG.nasaKey}`).then(r=>r.json()).catch(()=>[]),
-      fetch(`https://api.nasa.gov/DONKI/CME?startDate=${start}&endDate=${end}&api_key=${CONFIG.nasaKey}`).then(r=>r.json()).catch(()=>[]),
-    ]).then(([flares,storms,cmes])=>{
-      const all=[];
-      if(Array.isArray(flares))flares.slice(-3).forEach(f=>all.push({type:'SOLAR FLARE',time:f.beginTime,detail:`Class ${f.classType||'N/A'}`,icon:'☀️'}));
-      if(Array.isArray(storms))storms.slice(-2).forEach(s=>all.push({type:'GEOMAGNETIC STORM',time:s.startTime,detail:`Kp Index: ${s.allKpIndex?.[0]?.kpIndex||'N/A'}`,icon:'🌊'}));
-      if(Array.isArray(cmes))cmes.slice(-2).forEach(c=>all.push({type:'CORONAL MASS EJECTION',time:c.startTime,detail:c.note?.slice(0,80)||'Detected',icon:'💫'}));
-      all.sort((a,b)=>new Date(b.time)-new Date(a.time));
-      setEvents(all.slice(0,5));setErr(false);
-    }).catch(()=>setErr(true));
-  },[]);
-  const ago=t=>{const h=Math.round((Date.now()-new Date(t).getTime())/3600000);return h<24?`${h}h ago`:`${Math.round(h/24)}d ago`;};
-  return (<Card title="Space Weather — 7 Days" status={events?"LIVE":err?"ERR":"..."}>
-    {events?(events.length>0?events.map((e,i)=>(<div className="sw-event" key={i}>
+const SPACE_WEATHER = [
+  { path: "FLR", label: "Solar flares", keep: 3, map: f => ({ type: 'SOLAR FLARE', time: f.beginTime, detail: `Class ${f.classType || 'N/A'}`, icon: '☀️' }) },
+  { path: "GST", label: "Geomagnetic storms", keep: 2, map: s => ({ type: 'GEOMAGNETIC STORM', time: s.startTime, detail: `Kp Index: ${s.allKpIndex?.length ? Math.max(...s.allKpIndex.map(k => k.kpIndex)) : 'N/A'}`, icon: '🌊' }) },
+  { path: "CME", label: "Coronal mass ejections", keep: 2, map: c => ({ type: 'CORONAL MASS EJECTION', time: c.startTime, detail: c.note?.slice(0, 80) || 'Detected', icon: '💫' }) },
+];
+const loadSpaceWeather = async getJson => {
+  const start = dayIn("UTC", new Date(Date.now() - 7 * 24 * HOUR)), end = dayIn("UTC");
+  const results = await Promise.allSettled(SPACE_WEATHER.map(async s => {
+    const list = await getJson(`https://api.nasa.gov/DONKI/${s.path}?startDate=${start}&endDate=${end}&api_key=${CONFIG.nasaKey}`);
+    if (!Array.isArray(list)) throw new Error(`${s.path}: no list`);
+    return list.slice(-s.keep).map(s.map);
+  }));
+  const failed = results.filter(r => r.status === "rejected");
+  if (failed.length === results.length) throw failed[0].reason;
+  return {
+    events: results.flatMap(r => r.value || []).sort((a, b) => new Date(b.time) - new Date(a.time)).slice(0, 5),
+    missing: SPACE_WEATHER.filter((_, i) => results[i].status === "rejected").map(s => s.label),
+  };
+};
+function SpaceWeatherBody({ data: { events, missing } }) {
+  return (<div>
+    {events.map((e,i)=>(<div className="sw-event" key={i}>
       <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
         <span className="sw-type">{e.icon} {e.type}</span><span className="sw-time">{ago(e.time)}</span>
       </div><div className="sw-detail">{e.detail}</div>
-    </div>)):<div className="sw-quiet">🛡️ ALL QUIET — No significant space weather events</div>
-    ):<div style={{color:"#556",fontSize:13}}>{err?"⚠ NASA rate limited":"Loading..."}</div>}</Card>);
+    </div>))}
+    {events.length === 0 && missing.length === 0 && <div className="sw-quiet">🛡️ ALL QUIET — No significant space weather events</div>}
+    {missing.length > 0 && <div className="partial-note">⚠ No data for: {missing.join(", ")}</div>}
+  </div>);
 }
 
-function EarthquakeCard() {
-  const [quakes,setQuakes]=useState(null);const [err,setErr]=useState(false);
-  const load=()=>{fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson").then(r=>r.json()).then(d=>{setQuakes(d.features.slice(0,8).map(f=>({mag:f.properties.mag,place:f.properties.place,time:f.properties.time,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]})));setErr(false);}).catch(()=>setErr(true));};
-  useEffect(()=>{load();const iv=setInterval(load,CONFIG.refreshInterval);return()=>clearInterval(iv);},[]);
-  const toX=lon=>((lon+180)/360)*800,toY=lat=>((90-lat)/180)*400;
-  const magColor=m=>m>=6?'#ef4444':m>=4.5?'#f59e42':m>=3?'#eab308':'#22c55e';
-  const ago=t=>{const m=Math.round((Date.now()-t)/60000);return m<60?`${m}m ago`:`${Math.round(m/60)}h ago`;};
-  return (<Card title="Seismic Activity — 24h (M2.5+)" status={quakes?"LIVE":err?"ERR":"..."} className="span-2">
-    {quakes?(<div><div style={{borderRadius:4,overflow:'hidden',marginBottom:10}}><svg viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg" style={{background:'#080c12',display:'block'}}>
-      {[...Array(7)].map((_,i)=><line key={`h${i}`} x1="0" y1={i*66.6} x2="800" y2={i*66.6} stroke="#111822" strokeWidth="0.5"/>)}
-      {[...Array(9)].map((_,i)=><line key={`v${i}`} x1={i*100} y1="0" x2={i*100} y2="400" stroke="#111822" strokeWidth="0.5"/>)}
-      <line x1="0" y1="200" x2="800" y2="200" stroke="#1a2332" strokeWidth="1" strokeDasharray="4,4"/>
-      {quakes.map((q,i)=>(<g key={i}><circle cx={toX(q.lon)} cy={toY(q.lat)} r={Math.max(q.mag*3,4)} fill={magColor(q.mag)} opacity="0.2" style={{animation:'pulse 2s infinite'}}/><circle cx={toX(q.lon)} cy={toY(q.lat)} r={Math.max(q.mag*1.2,2)} fill={magColor(q.mag)} opacity="0.8"/></g>))}
-    </svg></div>
-    {quakes.slice(0,5).map((q,i)=>(<div className="quake-row" key={i}><div className="quake-mag" style={{color:magColor(q.mag)}}>{q.mag.toFixed(1)}</div><div className="quake-place">{q.place}</div><div className="quake-time">{ago(q.time)}</div></div>))}
-    </div>):<div style={{color:"#556",fontSize:13}}>{err?"⚠ Failed":"Loading..."}</div>}</Card>);
+const loadQuakes = async getJson => {
+  const d = await getJson("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson");
+  if (!Array.isArray(d.features)) throw new Error("Quakes: no list");
+  return d.features.filter(f => Number.isFinite(f.properties.mag)).slice(0, 8)
+    .map(f => ({ mag: f.properties.mag, place: f.properties.place, time: f.properties.time, lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
+};
+const magColor = m => m >= 6 ? '#ef4444' : m >= 4.5 ? '#f59e42' : m >= 3 ? '#eab308' : '#22c55e';
+function QuakeBody({ data: quakes }) {
+  return (<div><div style={{borderRadius:4,overflow:'hidden',marginBottom:10}}><svg viewBox="0 0 800 400" xmlns="http://www.w3.org/2000/svg" style={{background:'#080c12',display:'block'}}>
+    {[...Array(7)].map((_,i)=><line key={`h${i}`} x1="0" y1={i*66.6} x2="800" y2={i*66.6} stroke="#111822" strokeWidth="0.5"/>)}
+    {[...Array(9)].map((_,i)=><line key={`v${i}`} x1={i*100} y1="0" x2={i*100} y2="400" stroke="#111822" strokeWidth="0.5"/>)}
+    <line x1="0" y1="200" x2="800" y2="200" stroke="#1a2332" strokeWidth="1" strokeDasharray="4,4"/>
+    {quakes.map((q,i)=>(<g key={i}><circle cx={toX(q.lon)} cy={toY(q.lat)} r={Math.max(q.mag*3,4)} fill={magColor(q.mag)} opacity="0.2" style={{animation:'pulse 2s infinite'}}/><circle cx={toX(q.lon)} cy={toY(q.lat)} r={Math.max(q.mag*1.2,2)} fill={magColor(q.mag)} opacity="0.8"/></g>))}
+  </svg></div>
+  {quakes.length === 0 && <div className="card-message">No earthquakes of M2.5 or more in the last 24 hours</div>}
+  {quakes.slice(0,5).map((q,i)=>(<div className="quake-row" key={i}><div className="quake-mag" style={{color:magColor(q.mag)}}>{q.mag.toFixed(1)}</div><div className="quake-place">{q.place}</div><div className="quake-time">{ago(q.time)}</div></div>))}
+  </div>);
 }
 
-function SpaceXCard() {
-  const [launch,setLaunch]=useState(null);const [countdown,setCountdown]=useState(null);const [err,setErr]=useState(false);
-  useEffect(()=>{fetch("https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=1&agencies__name=SpaceX").then(r=>r.json()).then(d=>{if(d.results?.length>0){const l=d.results[0];setLaunch({name:l.name,net:l.net,pad:l.pad?.name||'TBD',rocket:l.rocket?.configuration?.name||'Falcon 9'});}else setErr(true);}).catch(()=>{
-    fetch("https://lldev.thespacedevs.com/2.3.0/launches/upcoming/?limit=1&search=SpaceX").then(r=>r.json()).then(d=>{if(d.results?.length>0){const l=d.results[0];setLaunch({name:l.name,net:l.net,pad:l.pad?.name||'TBD',rocket:l.rocket?.configuration?.name||'Falcon 9'});}else setErr(true);}).catch(()=>setErr(true));});},[]);
-  useEffect(()=>{if(!launch)return;const tick=()=>{const diff=new Date(launch.net)-Date.now();if(diff<=0){setCountdown({d:0,h:0,m:0,s:0,past:true});return;}setCountdown({d:Math.floor(diff/86400000),h:Math.floor((diff%86400000)/3600000),m:Math.floor((diff%3600000)/60000),s:Math.floor((diff%60000)/1000),past:false});};tick();const iv=setInterval(tick,1000);return()=>clearInterval(iv);},[launch]);
-  return (<Card title="Next SpaceX Launch" status={launch?"LIVE":err?"ERR":"..."}>
-    {launch&&countdown?(<div><div className="launch-rocket">🚀</div><div className="launch-name">{launch.name}</div><div className="launch-detail">{launch.rocket} · {launch.pad}</div>
-    {countdown.past?(<div style={{textAlign:'center',color:'#22c55e',fontFamily:'Orbitron',fontSize:14,marginTop:12}}>LAUNCHED!</div>):
-    (<div className="launch-countdown"><div className="launch-unit"><div className="launch-num">{fmt(countdown.d)}</div><div className="launch-label">Days</div></div><div className="launch-unit"><div className="launch-num">{fmt(countdown.h)}</div><div className="launch-label">Hours</div></div><div className="launch-unit"><div className="launch-num">{fmt(countdown.m)}</div><div className="launch-label">Min</div></div><div className="launch-unit"><div className="launch-num">{fmt(countdown.s)}</div><div className="launch-label">Sec</div></div></div>)}
-    </div>):<div style={{color:"#556",fontSize:13}}>{err?"⚠ Failed":"Loading..."}</div>}</Card>);
+const loadLaunch = async getJson => {
+  // lsp__name filters by launch provider. The API silently ignores filters it does not know.
+  const d = await getJson("https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=5&lsp__name=SpaceX");
+  // The "upcoming" list still holds launches that have just flown.
+  const l = d.results?.find(r => new Date(r.net) > Date.now()) || d.results?.[0];
+  if (!l) throw new Error("Launch: empty list");
+  return { name: l.name, net: l.net, pad: l.pad?.name || 'TBD', rocket: l.rocket?.configuration?.name || 'Unknown rocket', confirmed: l.status?.abbrev === "Go" };
+};
+function LaunchBody({ data: launch }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const iv = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(iv); }, []);
+  const left = Math.floor((new Date(launch.net) - now) / 1000);
+  const units = [["Days", Math.floor(left / 86400)], ["Hours", Math.floor(left / 3600) % 24], ["Min", Math.floor(left / 60) % 60], ["Sec", left % 60]];
+  return (<div><div className="launch-rocket">🚀</div><div className="launch-name">{launch.name}</div><div className="launch-detail">{launch.rocket} · {launch.pad}</div>
+    {left <= 0 ? <div style={{textAlign:'center',color:'#22c55e',fontFamily:'Orbitron',fontSize:14,marginTop:12}}>LAUNCH TIME REACHED</div>
+      : <div className="launch-countdown">{units.map(([label, n]) => <div className="launch-unit" key={label}><div className="launch-num">{fmt(n)}</div><div className="launch-label">{label}</div></div>)}</div>}
+    {left > 0 && !launch.confirmed && <div className="launch-detail">Date not confirmed</div>}
+  </div>);
 }
 
 function PopulationCard() {
-  const [pop,setPop]=useState(CONFIG.populationBase);const startRef=useRef(Date.now());
-  useEffect(()=>{const iv=setInterval(()=>{setPop(Math.floor(CONFIG.populationBase+((Date.now()-startRef.current)/1000)*CONFIG.populationRate));},500);return()=>clearInterval(iv);},[]);
-  return (<Card title="World Population" status="LIVE">
+  const { base, at, perSecond } = CONFIG.population;
+  const estimate = () => Math.floor(base + ((Date.now() - at) / 1000) * perSecond);
+  const [pop, setPop] = useState(estimate);
+  useEffect(() => { const iv = setInterval(() => setPop(estimate()), 500); return () => clearInterval(iv); }, []);
+  return (<Card title="World Population — Estimate">
     <div className="pop-number">{pop.toLocaleString('en-US')}</div>
-    <div className="pop-rate"><div className="pop-stat"><div className="pop-stat-val" style={{color:'#22c55e'}}>+{CONFIG.populationRate}/s</div><div className="pop-stat-label">Net Growth</div></div><div className="pop-stat"><div className="pop-stat-val" style={{color:'#38bdf8'}}>~385k</div><div className="pop-stat-label">Born Today</div></div><div className="pop-stat"><div className="pop-stat-val" style={{color:'#f59e42'}}>~165k</div><div className="pop-stat-label">Deaths Today</div></div></div>
+    <div className="pop-rate"><div className="pop-stat"><div className="pop-stat-val" style={{color:'#22c55e'}}>+{perSecond}/s</div><div className="pop-stat-label">Net Growth</div></div><div className="pop-stat"><div className="pop-stat-val" style={{color:'#38bdf8'}}>~385k</div><div className="pop-stat-label">Births a Day</div></div><div className="pop-stat"><div className="pop-stat-val" style={{color:'#f59e42'}}>~165k</div><div className="pop-stat-label">Deaths a Day</div></div></div>
   </Card>);
 }
 
@@ -386,63 +493,83 @@ function SpaceFactCard() {
 
 function VisitorCard() {
   const [count,setCount]=useState(null);
-  useEffect(()=>{let vid=localStorage.getItem('mc_vid');if(!vid){vid=Math.random().toString(36).slice(2);localStorage.setItem('mc_vid',vid);}
-    const stored=parseInt(localStorage.getItem('mc_vc')||'0');const last=localStorage.getItem('mc_lv');const today=new Date().toDateString();
-    if(last!==today){const nc=stored+1;localStorage.setItem('mc_vc',nc);localStorage.setItem('mc_lv',today);setCount(nc);}else{setCount(stored);}
+  useEffect(()=>{
+    try {
+      let n=parseInt(localStorage.getItem('mc_vc')||'0');const today=new Date().toDateString();
+      if(localStorage.getItem('mc_lv')!==today){n++;localStorage.setItem('mc_vc',n);localStorage.setItem('mc_lv',today);}
+      setCount(n);
+    } catch { /* storage is blocked in this browser */ }
   },[]);
-  return (<Card title="Visitor Log"><div className="visitor-count">{count!==null?count.toLocaleString():'--'}</div><div className="visitor-sub">UNIQUE SESSIONS (THIS BROWSER)</div></Card>);
+  return (<Card title="Visitor Log"><div className="visitor-count">{count!==null?count.toLocaleString():'--'}</div><div className="visitor-sub">DAYS VISITED FROM THIS BROWSER</div></Card>);
 }
 
-function APODCard() {
-  const [apod,setApod]=useState(null);const [err,setErr]=useState(false);
-  useEffect(()=>{fetch(`https://api.nasa.gov/planetary/apod?api_key=${CONFIG.nasaKey}`).then(r=>r.json()).then(d=>{if(d.url)setApod(d);else setErr(true);}).catch(()=>setErr(true));},[]);
-  return (<Card title="NASA — Astronomy Picture of the Day" status={apod?"LIVE":err?"ERR":"..."} className="span-3">
-    {apod?(<div className="apod-content">{apod.media_type==="video"?<iframe src={apod.url} style={{width:200,height:140,border:"1px solid #1a2332",borderRadius:4,flexShrink:0}} allowFullScreen/>:<img src={apod.url} alt={apod.title} className="apod-img"/>}
-      <div style={{minWidth:0}}><div className="apod-title">{apod.title}</div><div className="apod-date">{apod.date}</div><div className="apod-desc">{apod.explanation?.slice(0,350)}…</div></div>
-    </div>):<div style={{color:"#556",fontSize:13}}>{err?"⚠ Rate limited — get free key at api.nasa.gov":"Loading..."}</div>}</Card>);
+const loadApod = async getJson => {
+  const d = await getJson(`https://api.nasa.gov/planetary/apod?api_key=${CONFIG.nasaKey}`);
+  if (!d.title) throw new Error("APOD: no picture");
+  return d;
+};
+function ApodBody({ data: apod }) {
+  const frame = { width: 200, height: 140, border: "1px solid #1a2332", borderRadius: 4, flexShrink: 0 };
+  const media = !apod.url ? null
+    : apod.media_type === "image" ? <img src={apod.url} alt={apod.title} className="apod-img"/>
+    : /\.(mp4|webm)$/i.test(apod.url) ? <video src={apod.url} controls style={frame}/>
+    : <iframe src={apod.url} title={apod.title} style={frame} allowFullScreen/>;
+  return (<div className="apod-content">{media}
+    <div style={{minWidth:0}}><div className="apod-title">{apod.title}</div><div className="apod-date">{apod.date}</div><div className="apod-desc">{apod.explanation?.slice(0,350)}…</div></div>
+  </div>);
 }
 
 const BOOT_LINES = [
-  {text:"[SYS] Initializing Mission Control v3.0.0 ...",type:"normal"},
-  {text:"[NET] Open-Meteo Weather .................... OK",type:"ok"},
-  {text:"[SAT] ISS Orbital Tracking .................. OK",type:"ok"},
-  {text:"[SAT] Crew Manifest ......................... OK",type:"ok"},
-  {text:"[SOL] Solar Position Calculator .............. OK",type:"ok"},
-  {text:"[GEO] USGS Seismic Feed ..................... OK",type:"ok"},
-  {text:"[SPC] SpaceX Launch Schedule ................. OK",type:"ok"},
-  {text:"[NEO] Near-Earth Object Watch ................ OK",type:"ok"},
-  {text:"[SOL] NASA DONKI Space Weather ............... OK",type:"ok"},
-  {text:"[IMG] NASA APOD ............................. OK",type:"ok"},
-  {text:"[CLK] World Clock Sync ...................... OK",type:"ok"},
-  {text:"[SYS] All systems nominal. Welcome, operator.",type:"welcome"},
+  {text:"[SYS] Initializing Mission Control v3.1.0 ...",type:"normal"},
+  {text:"[NET] Open-Meteo Weather",type:"ok"},
+  {text:"[SAT] ISS Orbital Tracking",type:"ok"},
+  {text:"[SAT] Crew Manifest",type:"ok"},
+  {text:"[SOL] Solar Position",type:"ok"},
+  {text:"[GEO] USGS Seismic Feed",type:"ok"},
+  {text:"[SPC] SpaceX Launch Schedule",type:"ok"},
+  {text:"[NEO] Near-Earth Object Watch",type:"ok"},
+  {text:"[SOL] NASA DONKI Space Weather",type:"ok"},
+  {text:"[IMG] NASA APOD",type:"ok"},
+  {text:"[SYS] Opening feeds. Welcome, operator.",type:"welcome"},
 ];
+
+function HeaderStatus({ feeds }) {
+  const all = Object.values(feeds), count = s => all.filter(x => x === s).length;
+  const loading = count("LOADING"), stale = count("STALE"), err = count("ERR");
+  const healthy = loading + stale + err === 0;
+  const parts = [`${count("LIVE")}/${all.length} FEEDS LIVE`, loading && `${loading} LOADING`, stale && `${stale} STALE`, err && `${err} FAILED`].filter(Boolean);
+  return <div className={`header-status ${healthy ? "" : "degraded"}`}><span className={`blink-dot ${healthy ? "blink-green" : "blink-orange"}`}/>{parts.join(" · ")}</div>;
+}
 
 function App() {
   const [bootDone,setBoot]=useState(false);const [bootLines,setBootLines]=useState([]);const idxRef=useRef(0);
+  const [feeds, setFeeds] = useState({});
+  const report = useRef((name, status) => setFeeds(f => ({ ...f, [name]: status }))).current;
   useEffect(()=>{idxRef.current=0;setBootLines([]);const iv=setInterval(()=>{if(idxRef.current<BOOT_LINES.length){const l=BOOT_LINES[idxRef.current];idxRef.current++;setBootLines(p=>[...p,l]);}else{clearInterval(iv);setTimeout(()=>setBoot(true),400);}},110);return()=>clearInterval(iv);},[]);
 
   if(!bootDone)return(<div className="boot-screen"><div style={{maxWidth:540}}>{bootLines.map((l,i)=><div key={i} className={`boot-line ${l.type}`}>{l.text}</div>)}</div></div>);
 
-  return (<div className="dashboard">
-    <div className="header"><div><div className="header-title">MISSION CONTROL</div><div className="header-sub">SPACE OPS DASHBOARD · v3.0.0</div></div>
-      <div className="header-status"><span className="blink-dot blink-green"/>ALL SYSTEMS NOMINAL</div></div>
+  const { refresh, city } = CONFIG;
+  return (<FeedContext.Provider value={report}><div className="dashboard">
+    <div className="header"><div><div className="header-title">MISSION CONTROL</div><div className="header-sub">SPACE OPS DASHBOARD · v3.1.0</div></div>
+      <HeaderStatus feeds={feeds}/></div>
     <div className="grid">
-      <WeatherCard />
+      <FeedCard title={`Weather — ${city}`} className="span-2" load={loadWeather} refreshMs={refresh.weather} Body={WeatherBody}/>
       <WorldClock />
-      <ISSTracker />
-      <AstronautsCard />
-      <EarthquakeCard />
-      <SpaceWeatherCard />
-      <SpaceXCard />
-      <SunriseSunsetCard />
-      <NEOCard />
+      <FeedCard title="ISS Live Tracker" className="span-2" load={loadIss} refreshMs={refresh.iss} Body={IssBody}/>
+      <FeedCard title="Humans in Space" load={loadCrew} refreshMs={refresh.crew} Body={CrewBody}/>
+      <FeedCard title="Seismic Activity — 24h (M2.5+)" className="span-2" load={loadQuakes} refreshMs={refresh.quakes} Body={QuakeBody}/>
+      <FeedCard title="Space Weather — 7 Days" load={loadSpaceWeather} refreshMs={refresh.nasa} Body={SpaceWeatherBody}/>
+      <FeedCard title="Next SpaceX Launch" load={loadLaunch} refreshMs={refresh.launch} Body={LaunchBody}/>
+      <FeedCard title={`Solar Times — ${city}`} load={loadSun} refreshMs={refresh.sun} Body={SunBody}/>
+      <FeedCard title="Near-Earth Objects — Today" load={loadNeos} refreshMs={refresh.nasa} Body={NeoBody}/>
       <PopulationCard />
       <SpaceFactCard />
       <VisitorCard />
-      <APODCard />
+      <FeedCard title="NASA — Astronomy Picture of the Day" className="span-3" load={loadApod} refreshMs={refresh.nasa} Body={ApodBody}/>
     </div>
     <div className="footer">OPEN-METEO · NASA · USGS · WHERETHEISS · SPACEDEVS · CORQUAID ISS APIs · SUNRISE-SUNSET · ALL FREE APIs</div>
-  </div>);
+  </div></FeedContext.Provider>);
 }
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App />);

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mission-control
+  labels:
+    app: mission-control
+spec:
+  type: ClusterIP
+  selector:
+    app: mission-control
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP

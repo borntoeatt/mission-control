@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mission-control
+  annotations:
+    # Public app: Cloudflare -> NPM -> Traefik:80. TLS is terminated
+    # upstream (NPM/Cloudflare), so this stays on the plain `web`
+    # entrypoint with no cert-manager certificate.
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    # Homepage auto-discovery.
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Mission Control"
+    gethomepage.dev/description: "Mission Control app"
+    gethomepage.dev/group: "Apps"
+    gethomepage.dev/icon: "mdi-rocket-launch"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: mission-control.dporkov.tech
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mission-control
+                port:
+                  number: 80

@@ -6,13 +6,11 @@ on:
     # Files that never end up in the image. KEEP IN SYNC with the pathspec in
     # the "Pin new digest" step below.
     paths-ignore:
-      - 'k8s.yaml'
-      - 'argocd-app.yaml'
-      - 'deploy.sh'
+      - 'k8s/**'
       - '**.md'
 
 permissions:
-  contents: write   # to commit the new image digest into k8s.yaml
+  contents: write   # to commit the new image digest into k8s/
 
 # Builds on main queue up instead of overlapping.
 concurrency:
@@ -20,7 +18,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: dporkov/mission-control   # must match k8s.yaml
+  IMAGE: dporkov/mission-control   # must match k8s/deployment.yaml
+  MANIFEST: k8s/deployment.yaml
 
 jobs:
   build:
@@ -44,10 +43,10 @@ jobs:
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
 
-      # Argo CD deploys whatever digest is in k8s.yaml on main, so record the
+      # Argo CD deploys whatever digest is in k8s/ on main, so record the
       # freshly pushed image there. A push made with GITHUB_TOKEN does not
-      # trigger workflows, and k8s.yaml is path-ignored anyway.
-      - name: Pin new digest in k8s.yaml
+      # trigger workflows, and k8s/ is path-ignored anyway.
+      - name: Pin new digest in k8s/deployment.yaml
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
@@ -61,24 +60,23 @@ jobs:
             git fetch -q origin main
             # If a newer commit that changes the image is already on main, its
             # own run pins the newer image. Pinning ours would roll back.
-            newer=$(git log --format=%H "$GITHUB_SHA..FETCH_HEAD" -- . \
-              ':!k8s.yaml' ':!argocd-app.yaml' ':!deploy.sh' ':!*.md')
+            newer=$(git log --format=%H "$GITHUB_SHA..FETCH_HEAD" -- . ':!k8s' ':!*.md')
             if [ -n "$newer" ]; then
               echo "A newer image-producing commit is on main; its run pins the digest. Skipping."
               exit 0
             fi
             # Edit main's current copy of the file, not the trigger commit's.
             git checkout -q --force FETCH_HEAD
-            sed -i -E "s|(image: ${IMAGE})[:@].*|\1@${DIGEST}|" k8s.yaml
-            if ! grep -q "image: ${IMAGE}@${DIGEST}" k8s.yaml; then
-              echo "Could not find the image line in k8s.yaml." >&2
+            sed -i -E "s|(image: ${IMAGE})[:@].*|\1@${DIGEST}|" "$MANIFEST"
+            if ! grep -q "image: ${IMAGE}@${DIGEST}" "$MANIFEST"; then
+              echo "Could not find the image line in $MANIFEST." >&2
               exit 1
             fi
-            if git diff --quiet -- k8s.yaml; then
+            if git diff --quiet -- "$MANIFEST"; then
               echo "Digest already pinned; nothing to commit."
               exit 0
             fi
-            git commit -q -m "k8s: deploy ${GITHUB_SHA::7} (${DIGEST::19}…)" -- k8s.yaml
+            git commit -q -m "k8s: deploy ${GITHUB_SHA::7} (${DIGEST::19}…)" -- "$MANIFEST"
             # A concurrent push to main rejects this one; redo it on the new tip.
             if git push origin HEAD:main; then
               exit 0

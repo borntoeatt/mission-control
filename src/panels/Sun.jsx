@@ -21,7 +21,7 @@ export function SunBody({ data }) {
       <div className="sun-time"><div className="sun-time-val" style={{color:'#ff6b35'}}>🌇 {time(data.sunset)}</div><div className="sun-time-label">Sunset</div></div>
     </div>
     <div className="sun-bar"><div className="sun-bar-fill" style={{width:'100%'}}/><div className="sun-bar-now" style={{left:`${progress}%`}}/></div>
-    <div style={{display:'flex',justifyContent:'space-between',fontSize:8,color:'#445',letterSpacing:1}}>
+    <div style={{display:'flex',justifyContent:'space-between',fontSize:8,color:'#7d8a99',letterSpacing:1}}>
       <span>SUNRISE</span><span>SOLAR NOON</span><span>SUNSET</span>
     </div>
     <div className="sun-info">

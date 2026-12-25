@@ -18,8 +18,11 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .dashboard { padding: 24px 28px; animation: fadeIn 0.6s ease; }
 .header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1px solid #111822; padding-bottom: 14px; margin-bottom: 24px; }
 .header-title { font-size: 22px; font-family: 'Orbitron', sans-serif; color: #00ffc8; font-weight: 700; letter-spacing: 4px; text-shadow: 0 0 20px #00ffc833; }
-.header-sub { font-size: 11px; color: #3a4a5a; letter-spacing: 2px; margin-top: 4px; }
+.header-sub { font-size: 11px; color: #7d8a99; letter-spacing: 2px; margin-top: 4px; }
 .header-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #22c55e; letter-spacing: 1px; }
+.header-side { display: flex; align-items: center; gap: 14px; }
+.full-screen { font: inherit; font-size: 11px; letter-spacing: 1px; color: #8e9bab; background: none; border: 1px solid #2b3a4d; border-radius: 4px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+.full-screen:hover, .full-screen:focus-visible { color: #00ffc8; border-color: #00ffc8; }
 .header-status.degraded { color: #f59e42; }
 
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -32,31 +35,31 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .card::before { content: ''; position: absolute; top: 0; left: 0; width: 40px; height: 2px; background: #00ffc8; opacity: 0.6; }
 .card::after { content: ''; position: absolute; top: 0; left: 0; width: 2px; height: 24px; background: #00ffc8; opacity: 0.6; }
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-.card-title { font-size: 11px; letter-spacing: 3px; color: #5a6a7a; text-transform: uppercase; }
+.card-title { font-size: 11px; letter-spacing: 3px; color: #8e9bab; text-transform: uppercase; }
 .card-status { font-size: 9px; letter-spacing: 1px; display: flex; align-items: center; }
-.card-status.live { color: #0f0; } .card-status.stale { color: #f59e42; } .card-status.err { color: #ef4444; } .card-status.loading { color: #556; }
-.card-message { color: #778; font-size: 13px; }
+.card-status.live { color: #0f0; } .card-status.stale { color: #f59e42; } .card-status.err { color: #ef4444; } .card-status.loading { color: #7d8a99; }
+.card-message { color: #8e9bab; font-size: 13px; }
 .partial-note { font-size: 10px; color: #f59e42; margin-top: 8px; }
 
-.stat-label { font-size: 10px; letter-spacing: 2px; color: #667; text-transform: uppercase; }
+.stat-label { font-size: 10px; letter-spacing: 2px; color: #8e9bab; text-transform: uppercase; }
 .stat-value { font-size: 26px; font-weight: 700; font-family: 'Orbitron', sans-serif; }
-.stat-unit { font-size: 12px; color: #889; margin-left: 4px; }
+.stat-unit { font-size: 12px; color: #8e9bab; margin-left: 4px; }
 
 .weather-main { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .weather-icon { font-size: 42px; }
 .weather-temp { font-size: 36px; font-family: 'Orbitron', sans-serif; color: #00ffc8; font-weight: 700; text-shadow: 0 0 18px #00ffc844; line-height: 1; }
-.weather-desc { font-size: 12px; color: #667; margin-top: 2px; }
+.weather-desc { font-size: 12px; color: #8e9bab; margin-top: 2px; }
 .weather-stats { display: flex; gap: 24px; margin-bottom: 12px; }
 .hourly-chart { display: flex; align-items: stretch; gap: 3px; height: 110px; margin-top: 8px; }
 .hourly-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .hourly-track { flex: 1; min-height: 0; width: 100%; display: flex; align-items: flex-end; }
 .hourly-bar { width: 100%; border-radius: 2px 2px 0 0; min-height: 4px; background: linear-gradient(180deg, #00ffc8 0%, #00ffc833 100%); }
 .hourly-temp { font-size: 9px; color: #8892a4; font-family: 'Orbitron', sans-serif; }
-.hourly-time { font-size: 8px; color: #445; letter-spacing: 1px; }
+.hourly-time { font-size: 8px; color: #7d8a99; letter-spacing: 1px; }
 .hourly-icon { font-size: 12px; line-height: 1; }
 
 .clocks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.clock-label { font-size: 9px; letter-spacing: 2px; color: #556; margin-bottom: 2px; }
+.clock-label { font-size: 9px; letter-spacing: 2px; color: #7d8a99; margin-bottom: 2px; }
 .clock-time { font-size: 20px; font-family: 'Orbitron', sans-serif; color: #8892a4; }
 .clock-time.primary { color: #00ffc8; text-shadow: 0 0 10px #00ffc844; }
 
@@ -66,38 +69,29 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .quake-row:last-child { margin-bottom: 0; }
 .quake-mag { font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 14px; min-width: 40px; text-align: center; }
 .quake-place { color: #8892a4; flex: 1; margin: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.quake-time { color: #556; font-size: 10px; white-space: nowrap; }
+.quake-time { color: #7d8a99; font-size: 10px; white-space: nowrap; }
 
 .launch-countdown { display: flex; gap: 10px; justify-content: center; margin: 12px 0; }
-.launch-unit { text-align: center; background: #0b1018; border: 1px solid #151d28; border-radius: 4px; padding: 8px 12px; min-width: 60px; }
+.launch-unit { text-align: center; background: #0b1018; border: 1px solid #151d28; border-radius: 4px; padding: 8px 4px; flex: 1; min-width: 0; max-width: 66px; }
 .launch-num { font-size: 24px; font-family: 'Orbitron', sans-serif; font-weight: 700; color: #ff6b35; text-shadow: 0 0 10px #ff6b3544; }
-.launch-label { font-size: 8px; letter-spacing: 2px; color: #556; text-transform: uppercase; margin-top: 4px; }
+.launch-label { font-size: 8px; letter-spacing: 2px; color: #7d8a99; text-transform: uppercase; margin-top: 4px; }
 .launch-name { font-size: 14px; font-family: 'Orbitron', sans-serif; color: #e2e8f0; font-weight: 600; text-align: center; margin-bottom: 4px; }
-.launch-detail { font-size: 11px; color: #556; text-align: center; }
+.launch-detail { font-size: 11px; color: #7d8a99; text-align: center; }
 .launch-rocket { font-size: 28px; text-align: center; animation: rocketPulse 2s ease-in-out infinite; margin-bottom: 8px; }
 
-.pop-number { font-size: 32px; font-family: 'Orbitron', sans-serif; font-weight: 700; color: #a78bfa; text-shadow: 0 0 14px #a78bfa44; text-align: center; letter-spacing: 2px; margin: 10px 0; }
-.pop-rate { display: flex; gap: 16px; justify-content: center; }
-.pop-stat { text-align: center; }
-.pop-stat-val { font-size: 14px; font-family: 'Orbitron', sans-serif; font-weight: 600; }
-.pop-stat-label { font-size: 9px; letter-spacing: 1px; color: #556; margin-top: 2px; }
-
 .space-fact { font-size: 13px; color: #a0aec0; line-height: 1.6; text-align: center; padding: 10px; font-style: italic; }
-.space-fact-src { font-size: 9px; color: #445; text-align: center; margin-top: 8px; letter-spacing: 1px; }
-
-.visitor-count { font-size: 36px; font-family: 'Orbitron', sans-serif; font-weight: 700; color: #f472b6; text-shadow: 0 0 14px #f472b644; text-align: center; margin: 10px 0; }
-.visitor-sub { font-size: 10px; color: #556; text-align: center; letter-spacing: 1px; }
+.space-fact-src { font-size: 9px; color: #7d8a99; text-align: center; margin-top: 8px; letter-spacing: 1px; }
 
 .apod-content { display: flex; gap: 16px; align-items: flex-start; }
 .apod-img { width: 200px; height: 140px; object-fit: cover; border-radius: 4px; border: 1px solid #1a2332; flex-shrink: 0; }
 .apod-title { font-size: 15px; font-family: 'Orbitron', sans-serif; color: #e2e8f0; font-weight: 600; margin-bottom: 6px; line-height: 1.3; }
 .apod-date { font-size: 10px; color: #00ffc8; letter-spacing: 1px; margin-bottom: 8px; }
-.apod-desc { font-size: 12px; color: #778899; line-height: 1.5; max-height: 80px; overflow: hidden; }
+.apod-desc { font-size: 12px; color: #8e9bab; line-height: 1.5; max-height: 80px; overflow: hidden; }
 @media (max-width: 768px) { .apod-content { flex-direction: column; } .apod-img { width: 100%; height: 180px; } }
 
 /* Astronauts */
 .astro-count { font-size: 48px; font-family: 'Orbitron', sans-serif; font-weight: 700; color: #38bdf8; text-shadow: 0 0 18px #38bdf844; text-align: center; margin: 6px 0; }
-.astro-label { font-size: 11px; color: #556; text-align: center; letter-spacing: 2px; margin-bottom: 10px; }
+.astro-label { font-size: 11px; color: #7d8a99; text-align: center; letter-spacing: 2px; margin-bottom: 10px; }
 .astro-list { max-height: 120px; overflow-y: auto; }
 .astro-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; font-size: 11px; border-bottom: 1px solid #111822; }
 .astro-row:last-child { border-bottom: none; }
@@ -108,21 +102,21 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .sun-times { display: flex; justify-content: space-around; margin: 10px 0; }
 .sun-time { text-align: center; }
 .sun-time-val { font-size: 20px; font-family: 'Orbitron', sans-serif; font-weight: 600; }
-.sun-time-label { font-size: 9px; letter-spacing: 2px; color: #556; margin-top: 4px; }
+.sun-time-label { font-size: 9px; letter-spacing: 2px; color: #7d8a99; margin-top: 4px; }
 .sun-bar { height: 6px; background: #151d28; border-radius: 3px; margin: 12px 0 6px; position: relative; overflow: hidden; }
 .sun-bar-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, #1e3a5f, #f59e42, #ff6b35, #f59e42, #1e3a5f); }
 .sun-bar-now { position: absolute; top: -3px; width: 12px; height: 12px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 8px #fbbf24; transform: translateX(-50%); }
 .sun-info { display: flex; justify-content: space-around; margin-top: 8px; }
 .sun-info-item { text-align: center; }
 .sun-info-val { font-size: 13px; font-family: 'Orbitron', sans-serif; color: #8892a4; }
-.sun-info-label { font-size: 8px; letter-spacing: 1px; color: #445; margin-top: 2px; }
+.sun-info-label { font-size: 8px; letter-spacing: 1px; color: #7d8a99; margin-top: 2px; }
 
 /* NEO */
-.neo-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #0b1018; border-radius: 4px; border: 1px solid #151d28; margin-bottom: 5px; font-size: 11px; }
+.neo-row { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 6px 10px; background: #0b1018; border-radius: 4px; border: 1px solid #151d28; margin-bottom: 5px; font-size: 11px; }
 .neo-row:last-child { margin-bottom: 0; }
 .neo-name { color: #c0c8d4; font-size: 11px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .neo-dist { font-family: 'Orbitron', sans-serif; font-size: 12px; color: #8892a4; }
-.neo-size { font-size: 10px; color: #556; }
+.neo-size { font-size: 10px; color: #7d8a99; }
 .neo-hazard { font-size: 9px; padding: 2px 6px; border-radius: 3px; font-family: 'Orbitron', sans-serif; font-weight: 600; }
 .neo-hazard.yes { background: #ef444422; color: #ef4444; border: 1px solid #ef444444; }
 .neo-hazard.no { background: #22c55e22; color: #22c55e; border: 1px solid #22c55e44; }
@@ -131,11 +125,23 @@ body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-in
 .sw-event { padding: 8px 10px; background: #0b1018; border-radius: 4px; border: 1px solid #151d28; margin-bottom: 6px; }
 .sw-event:last-child { margin-bottom: 0; }
 .sw-type { font-size: 10px; letter-spacing: 2px; color: #f59e42; font-family: 'Orbitron', sans-serif; }
-.sw-time { font-size: 10px; color: #556; margin-top: 2px; }
+.sw-time { font-size: 10px; color: #7d8a99; margin-top: 2px; }
 .sw-detail { font-size: 11px; color: #8892a4; margin-top: 4px; }
 .sw-quiet { text-align: center; color: #22c55e; font-size: 13px; padding: 16px; }
 
-.footer { text-align: center; margin-top: 20px; font-size: 10px; color: #222a34; letter-spacing: 2px; }
+.footer { text-align: center; margin-top: 20px; font-size: 10px; color: #7d8a99; letter-spacing: 2px; }
 .boot-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 32px; }
 .boot-line { font-size: 13px; margin-bottom: 4px; animation: fadeIn 0.2s ease; }
-.boot-line.ok { color: #22c55e; } .boot-line.welcome { color: #00ffc8; } .boot-line.normal { color: #5a6a7a; }
+.boot-line.ok { color: #22c55e; } .boot-line.welcome { color: #00ffc8; } .boot-line.normal { color: #8e9bab; }
+
+/* Wall display: three rows of six columns, with the wide panels on top. */
+@media (min-width: 1700px) {
+  .grid { grid-template-columns: repeat(6, 1fr); }
+  .grid > .span-2 { order: -1; }
+}
+:fullscreen .footer { display: none; }
+@media (min-width: 1700px) {
+  /* Fits everything on a 1920x1080 screen without scrolling. */
+  :fullscreen .dashboard { zoom: 0.8; }
+  :fullscreen .quake-row:nth-of-type(n + 5) { display: none; }
+}

@@ -11,7 +11,7 @@ export const loadNeo = async getJson => {
 export function NeoBody({ data }) {
   const closest = data.slice(0, 6);
   return (<div>
-    <div style={{fontSize:10,color:'#556',letterSpacing:1,marginBottom:8,textAlign:'center'}}>☄️ {data.length} ASTEROIDS PASSING NEAR EARTH{data.length > closest.length && ` · CLOSEST ${closest.length}`}</div>
+    <div style={{fontSize:10,color:'#7d8a99',letterSpacing:1,marginBottom:8,textAlign:'center'}}>☄️ {data.length} ASTEROIDS PASSING NEAR EARTH{data.length > closest.length && ` · CLOSEST ${closest.length}`}</div>
     {closest.map((n,i)=>(<div className="neo-row" key={i}>
       <span className="neo-name">🪨 {n.name}</span>
       <span className="neo-size">{n.diameter}m</span>

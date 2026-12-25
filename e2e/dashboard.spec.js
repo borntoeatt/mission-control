@@ -21,9 +21,9 @@ test("all panels render live data", async ({ page, open, panel }) => {
   await expect(panel("Next SpaceX Launch")).toContainText("Starlink Group 12-34");
   await expect(panel("Solar Times — Sofia")).toContainText("15h 20m");
   await expect(panel("Near-Earth Objects — Today").locator(".neo-row").first()).toContainText("2020 QX9");
-  await expect(panel("World Population — Estimate").locator(".pop-number")).toHaveText(/^8,\d{3},\d{3},\d{3}$/);
+  await expect(panel("ISS Passes — Sofia").locator(".pass, .passes-none")).not.toHaveCount(0);
+  await expect(panel("Aurora Forecast")).toContainText("5.3");
   await expect(panel("Space Fact").locator(".space-fact")).not.toBeEmpty();
-  await expect(panel("Visitor Log").locator(".visitor-count")).toHaveText("1");
   await expect(panel("NASA — Astronomy Picture of the Day").getByRole("img", { name: "A Test Nebula" })).toBeVisible();
 });
 
@@ -83,7 +83,36 @@ test("both fonts load from this site and reach the SVG labels", async ({ page, o
   expect(used.filter(family => !loaded.includes(family))).toEqual([]);
 });
 
-for (const width of [390, 900, 1400]) {
+test("full-screen button switches on and off", async ({ page, open }) => {
+  await open();
+  await page.getByRole("button", { name: "FULL SCREEN" }).click();
+  await expect(page.getByRole("button", { name: "EXIT FULL SCREEN" })).toBeVisible();
+  await expect(page.locator(".footer")).toBeHidden();
+  await page.getByRole("button", { name: "EXIT FULL SCREEN" }).click();
+  await expect(page.locator(".footer")).toBeVisible();
+});
+
+test("everything fits a 1920x1080 wall display in full screen", async ({ page, open }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open();
+  await page.getByRole("button", { name: "FULL SCREEN" }).click();
+  await expect(page.locator(".footer")).toBeHidden();
+  expect(await page.evaluate(() => document.querySelector(".dashboard").getBoundingClientRect().height)).toBeLessThanOrEqual(1080);
+});
+
+test("all text has a contrast of at least 4.5:1", async ({ page, open }) => {
+  await open();
+  await page.addStyleTag({ content: "*, *::before, *::after { animation: none !important; }" });
+  const low = await page.evaluate(() => {
+    const light = c => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const card = light("rgb(13, 17, 23)");
+    return [...document.querySelectorAll(".dashboard *")].filter(el => !el.closest("svg") && [...el.childNodes].some(n => n.nodeType === 3 && n.data.trim()))
+      .map(el => [el.className, el.textContent.slice(0, 30), (light(getComputedStyle(el).color) + 0.05) / (card + 0.05)]).filter(([, , ratio]) => ratio < 4.5);
+  });
+  expect(low).toEqual([]);
+});
+
+for (const width of [390, 900, 1400, 1700, 1920]) {
   test(`no horizontal overflow at ${width} px`, async ({ page, open }) => {
     await page.setViewportSize({ width, height: 900 });
     await open();

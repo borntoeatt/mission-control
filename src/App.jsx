@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { version } from "../package.json";
 import { CONFIG } from "./config.js";
 import { FeedCard, FeedContext } from "./components/Card.jsx";
+import { FullScreenButton } from "./components/FullScreenButton.jsx";
 import { WeatherBody, loadWeather } from "./panels/Weather.jsx";
 import { WorldClock } from "./panels/WorldClock.jsx";
 import { IssBody, loadIss } from "./panels/Iss.jsx";
@@ -11,21 +12,23 @@ import { SpaceWeatherBody, loadSpaceWeather } from "./panels/SpaceWeather.jsx";
 import { LaunchBody, loadLaunch } from "./panels/Launch.jsx";
 import { SunBody, loadSun } from "./panels/Sun.jsx";
 import { NeoBody, loadNeo } from "./panels/Neo.jsx";
-import { PopulationCard } from "./panels/Population.jsx";
+import { IssPassesBody, loadIssPasses } from "./panels/IssPasses.jsx";
+import { AuroraBody, loadAurora } from "./panels/Aurora.jsx";
 import { SpaceFactCard } from "./panels/SpaceFact.jsx";
-import { VisitorCard } from "./panels/Visitor.jsx";
 import { ApodBody, loadApod } from "./panels/Apod.jsx";
 
 const BOOT_LINES = [
   {text:`[SYS] Initializing Mission Control v${version} ...`,type:"normal"},
   {text:"[NET] Open-Meteo Weather",type:"ok"},
   {text:"[SAT] ISS Orbital Tracking",type:"ok"},
+  {text:"[SAT] ISS Passes Over Sofia",type:"ok"},
   {text:"[SAT] Crew Manifest",type:"ok"},
   {text:"[SOL] Solar Position",type:"ok"},
   {text:"[GEO] USGS Seismic Feed",type:"ok"},
   {text:"[SPC] SpaceX Launch Schedule",type:"ok"},
   {text:"[NEO] Near-Earth Object Watch",type:"ok"},
   {text:"[SOL] NASA DONKI Space Weather",type:"ok"},
+  {text:"[SOL] NOAA Aurora Forecast",type:"ok"},
   {text:"[IMG] NASA APOD",type:"ok"},
   {text:"[SYS] Opening feeds. Welcome, operator.",type:"welcome"},
 ];
@@ -49,7 +52,7 @@ export function App() {
   const { refresh, city } = CONFIG;
   return (<FeedContext.Provider value={report}><div className="dashboard">
     <div className="header"><div><div className="header-title">MISSION CONTROL</div><div className="header-sub">SPACE OPS DASHBOARD · v{version}</div></div>
-      <HeaderStatus feeds={feeds}/></div>
+      <div className="header-side"><HeaderStatus feeds={feeds}/><FullScreenButton/></div></div>
     <div className="grid">
       <FeedCard title={`Weather — ${city}`} className="span-2" load={loadWeather} refreshMs={refresh.weather} Body={WeatherBody}/>
       <WorldClock />
@@ -60,11 +63,11 @@ export function App() {
       <FeedCard title="Next SpaceX Launch" load={loadLaunch} refreshMs={refresh.launch} Body={LaunchBody}/>
       <FeedCard title={`Solar Times — ${city}`} load={loadSun} refreshMs={refresh.sun} Body={SunBody}/>
       <FeedCard title="Near-Earth Objects — Today" load={loadNeo} refreshMs={refresh.nasa} Body={NeoBody}/>
-      <PopulationCard />
+      <FeedCard title={`ISS Passes — ${city}`} load={loadIssPasses} refreshMs={refresh.passes} Body={IssPassesBody}/>
+      <FeedCard title="Aurora Forecast" load={loadAurora} refreshMs={refresh.aurora} Body={AuroraBody}/>
       <SpaceFactCard />
-      <VisitorCard />
       <FeedCard title="NASA — Astronomy Picture of the Day" className="span-3" load={loadApod} refreshMs={refresh.nasa} Body={ApodBody}/>
     </div>
-    <div className="footer">OPEN-METEO · NASA · USGS · WHERETHEISS · SPACEDEVS · CORQUAID ISS APIs · SUNRISE-SUNSET · ALL FREE APIs</div>
+    <div className="footer">OPEN-METEO · NASA · USGS · NOAA SWPC · WHERETHEISS · SPACEDEVS · CORQUAID ISS APIs · SUNRISE-SUNSET · ALL FREE APIs</div>
   </div></FeedContext.Provider>);
 }

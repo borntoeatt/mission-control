@@ -12,13 +12,13 @@ export const test = base.extend({
     for (const m of Object.values(mocks)) if (m.body) m.body = Buffer.from(m.body);
     page.on("pageerror", e => problems.push(`Uncaught: ${e.message}`));
     await page.route("**/*", route => {
-      const url = route.request().url();
-      if (url.startsWith(`${baseURL}/`)) return route.continue();
+      const url = route.request().url().replace(baseURL, "");
+      if (url.startsWith("/") && !url.startsWith("/api/")) return route.continue();
       const mock = Object.values(mocks).find(m => url.startsWith(m.url));
       if (!mock) { problems.push(`Request without a mock: ${url}`); return route.abort(); }
       return route.fulfill({
         status: mock.status ?? 200,
-        headers: { "access-control-allow-origin": "*" },
+        headers: { "access-control-allow-origin": "*", ...mock.headers },
         contentType: mock.contentType ?? "application/json",
         body: mock.body ?? JSON.stringify(mock.json),
       });

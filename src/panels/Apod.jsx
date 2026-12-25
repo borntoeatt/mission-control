@@ -1,7 +1,5 @@
-import { CONFIG } from "../config.js";
-
 export const loadApod = async getJson => {
-  const d = await getJson(`https://api.nasa.gov/planetary/apod?api_key=${CONFIG.nasaKey}`);
+  const d = await getJson("/api/nasa/apod");
   if (!d.title) throw new Error("APOD: no picture");
   return d;
 };

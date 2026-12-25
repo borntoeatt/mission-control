@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { fmt } from "../lib/time.js";
 
 export const loadLaunch = async getJson => {
-  // lsp__name filters by launch provider. The API silently ignores filters it does not know.
-  const d = await getJson("https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=5&lsp__name=SpaceX");
+  const d = await getJson("/api/launches");
   // The "upcoming" list still holds launches that have just flown.
   const l = d.results?.find(r => new Date(r.net) > Date.now()) || d.results?.[0];
   if (!l) throw new Error("Launch: empty list");

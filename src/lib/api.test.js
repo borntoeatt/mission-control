@@ -45,6 +45,16 @@ test("useApi goes LOADING, LIVE, STALE with the old data, then LIVE again", asyn
   expect(result.current).toMatchObject({ status: "LIVE", data: { n: 2 } });
 });
 
+test("useApi marks a stale copy from our cache with the time it was fetched", async () => {
+  const headers = { "X-Cache-Status": "STALE", "X-Fetched-At": "Mon, 15 Jun 2026 05:00:00 GMT" };
+  fetch.mockResolvedValueOnce(new Response("{}", { headers })).mockResolvedValueOnce(reply(200, { n: 2 }));
+  const result = start(MINUTE);
+  await tick(0);
+  expect(result.current).toMatchObject({ status: "STALE", updatedAt: Date.UTC(2026, 5, 15, 5) });
+  await tick(MINUTE);
+  expect(result.current).toMatchObject({ status: "LIVE", data: { n: 2 } });
+});
+
 test("useApi retries a failure after 15 s, then 30 s", async () => {
   fetch.mockImplementation(async () => reply(500, {}));
   const result = start(30 * MINUTE);

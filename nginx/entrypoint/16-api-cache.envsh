@@ -1,0 +1,21 @@
+#!/bin/sh
+# Sourced by the nginx entrypoint, before 20-envsubst-on-templates.sh.
+
+mkdir -p -m 700 "$NGINX_ENVSUBST_OUTPUT_DIR"
+
+# The key goes into the nginx config, so accept only plain characters: a stray
+# newline from a secret file would break it, and nginx would log the bad line.
+NASA_API_KEY=$(printf %s "${NASA_API_KEY:-}" | tr -d '[:space:]')
+case "$NASA_API_KEY" in
+    "" | *[!A-Za-z0-9_-]* | ? | ?? | ??? | ???? | ????? | ?????? | ???????)
+        echo "16-api-cache: NASA_API_KEY is empty or malformed, using DEMO_KEY"
+        NASA_API_KEY=DEMO_KEY
+        ;;
+esac
+export NASA_API_KEY
+
+# nginx refuses an empty resolver list. With no DNS configured, start anyway:
+# the page works and only the cached feeds fail.
+if [ -z "${NGINX_LOCAL_RESOLVERS:-}" ]; then
+    export NGINX_LOCAL_RESOLVERS=127.0.0.1
+fi

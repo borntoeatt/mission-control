@@ -1,6 +1,6 @@
 // Mock replies for every external request. To cover a new panel, add its title
 // to FEED_PANELS and its request to FEEDS. A request that matches no `url`
-// (compared as a prefix) fails the test.
+// (compared as a prefix, without this site's own address) fails the test.
 export const NOW = "2026-06-15T10:00:00Z";
 const before = minutes => new Date(Date.parse(NOW) - minutes * 60 * 1000);
 
@@ -41,18 +41,18 @@ export const FEEDS = {
     } },
   },
   neo: {
-    url: "https://api.nasa.gov/neo/rest/v1/feed",
+    url: "/api/nasa/neo",
     json: { near_earth_objects: { "2026-06-15": [
       asteroid("(2026 AB1)", 20, 44, 12.4, false), asteroid("(2020 QX9)", 140, 310, 3.2, true), asteroid("433 Example", 900, 2000, 61.7, false),
       asteroid("(2019 CD4)", 8, 18, 25.9, false), asteroid("(2021 EF7)", 33, 75, 44.1, false), asteroid("(2018 GH2)", 60, 130, 18.8, false),
       asteroid("(2015 JK5)", 5, 11, 70.3, false),
     ] } },
   },
-  flares: { url: "https://api.nasa.gov/DONKI/FLR", json: [{ beginTime: before(300), classType: "M1.2" }, { beginTime: before(3000), classType: "C5.0" }] },
-  storms: { url: "https://api.nasa.gov/DONKI/GST", json: [{ startTime: before(1500), allKpIndex: [{ kpIndex: 5 }, { kpIndex: 6 }] }] },
-  cmes: { url: "https://api.nasa.gov/DONKI/CME", json: [{ startTime: before(700), note: "Faint eruption seen to the east by two coronagraphs, source region not yet confirmed by analysts." }] },
+  flares: { url: "/api/nasa/flr", json: [{ beginTime: before(300), classType: "M1.2" }, { beginTime: before(3000), classType: "C5.0" }] },
+  storms: { url: "/api/nasa/gst", json: [{ startTime: before(1500), allKpIndex: [{ kpIndex: 5 }, { kpIndex: 6 }] }] },
+  cmes: { url: "/api/nasa/cme", json: [{ startTime: before(700), note: "Faint eruption seen to the east by two coronagraphs, source region not yet confirmed by analysts." }] },
   apod: {
-    url: "https://api.nasa.gov/planetary/apod",
+    url: "/api/nasa/apod",
     json: { title: "A Test Nebula", date: "2026-06-15", media_type: "image", url: "https://apod.nasa.gov/apod/image/test.png", explanation: "Clouds of gas and dust glow around a young cluster of stars. ".repeat(8) },
   },
   apodImage: {
@@ -68,7 +68,7 @@ export const FEEDS = {
     ] },
   },
   launch: {
-    url: "https://ll.thespacedevs.com/2.3.0/launches/upcoming/",
+    url: "/api/launches",
     json: { results: [{ name: "Falcon 9 Block 5 | Starlink Group 12-34", net: "2026-06-17T14:30:00Z", pad: { name: "Space Launch Complex 40" }, rocket: { configuration: { name: "Falcon 9" } }, status: { abbrev: "Go" } }] },
   },
 };

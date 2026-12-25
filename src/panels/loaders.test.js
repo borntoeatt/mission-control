@@ -52,11 +52,11 @@ test("loadNeo sorts by distance and drops objects without one", async () => {
   expect(list.map(n => [n.name, n.distance, n.diameter])).toEqual([["Near", 4, 15], ["Far", 30.5, 15]]);
 });
 
-test("loadSpaceWeather keeps what arrived and names what did not", async () => {
+test("loadSpaceWeather keeps the last 7 days and names what did not arrive", async () => {
   const { events, missing } = await loadSpaceWeather(async url => {
-    if (url.includes("/GST")) throw new Error("HTTP 503");
-    if (url.includes("/CME")) return { error: "not a list" };
-    return [{ beginTime: "2026-06-14T00:00Z", classType: "C1.0" }, { beginTime: "2026-06-15T00:00Z", classType: "M2.0" }];
+    if (url.includes("/gst")) throw new Error("HTTP 503");
+    if (url.includes("/cme")) return { error: "not a list" };
+    return [{ beginTime: "2026-06-01T00:00Z", classType: "X9.0" }, { beginTime: "2026-06-14T00:00Z", classType: "C1.0" }, { beginTime: "2026-06-15T00:00Z", classType: "M2.0" }];
   });
   expect(events.map(e => e.detail)).toEqual(["Class M2.0", "Class C1.0"]);
   expect(missing).toEqual(["Geomagnetic storms", "Coronal mass ejections"]);

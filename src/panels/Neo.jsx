@@ -1,9 +1,5 @@
-import { CONFIG } from "../config.js";
-import { dayIn } from "../lib/time.js";
-
 export const loadNeo = async getJson => {
-  const today = dayIn("UTC");
-  const d = await getJson(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${today}&end_date=${today}&api_key=${CONFIG.nasaKey}`);
+  const d = await getJson("/api/nasa/neo");
   if (!d.near_earth_objects) throw new Error("NEO: no list");
   return Object.values(d.near_earth_objects).flat().map(n => ({
     name: n.name.replace(/[()]/g, ''),

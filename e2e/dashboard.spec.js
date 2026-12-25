@@ -60,6 +60,14 @@ test("a feed that fails after a good reply keeps its data, goes stale and recove
   await expect(iss.locator(".card-status")).toHaveText("LIVE");
 });
 
+test("a stale copy from our cache is shown as stale, with its age", async ({ mocks, open, panel }) => {
+  mocks.neo.headers = { "x-cache-status": "STALE", "x-fetched-at": "Mon, 15 Jun 2026 05:00:00 GMT" };
+  await open();
+  const neo = panel("Near-Earth Objects — Today");
+  await expect(neo.locator(".card-status")).toHaveText("STALE · 5h ago");
+  await expect(neo).toContainText("2020 QX9");
+});
+
 test("both fonts load from this site and reach the SVG labels", async ({ page, open, panel }) => {
   await open();
   await expect(panel("ISS Live Tracker").locator("svg text").first()).toBeVisible();

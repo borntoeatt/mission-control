@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { CONFIG, MINUTE } from "../config.js";
 
-export async function fetchJson(url, signal) {
+// The cache in front of the NASA and launch APIs (nginx/api-cache.conf) serves
+// its last good copy when an API fails. onStale gets the time of that copy.
+export async function fetchJson(url, signal, onStale) {
   const res = await fetch(url, { signal });
-  if (!res.ok) { const e = new Error(`HTTP ${res.status} from ${new URL(url).host}`); e.status = res.status; throw e; }
+  if (!res.ok) { const e = new Error(`HTTP ${res.status} from ${new URL(url, location.href).host}`); e.status = res.status; throw e; }
+  if (res.headers.get("X-Cache-Status") === "STALE") onStale?.(Date.parse(res.headers.get("X-Fetched-At")) || Date.now());
   return res.json();
 }
 
@@ -20,10 +23,11 @@ export function useApi(load, refreshMs) {
       ctrl = new AbortController();
       const timeout = setTimeout(() => ctrl.abort(), CONFIG.requestTimeout);
       try {
-        const data = await load(url => fetchJson(url, ctrl.signal));
+        let staleSince = null;
+        const data = await load(url => fetchJson(url, ctrl.signal, time => { staleSince = Math.min(staleSince ?? time, time); }));
         if (stopped) return;
         failures = 0;
-        setState({ data, updatedAt: Date.now(), failed: false });
+        setState({ data, updatedAt: staleSince ?? Date.now(), failed: staleSince !== null });
       } catch (e) {
         if (stopped) return;
         console.warn("Feed failed:", e.message);

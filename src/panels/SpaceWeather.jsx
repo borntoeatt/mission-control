@@ -1,17 +1,18 @@
-import { CONFIG, HOUR } from "../config.js";
-import { ago, dayIn } from "../lib/time.js";
+import { HOUR } from "../config.js";
+import { ago } from "../lib/time.js";
 
 const SPACE_WEATHER = [
-  { path: "FLR", label: "Solar flares", keep: 3, map: f => ({ type: 'SOLAR FLARE', time: f.beginTime, detail: `Class ${f.classType || 'N/A'}`, icon: '☀️' }) },
-  { path: "GST", label: "Geomagnetic storms", keep: 2, map: s => ({ type: 'GEOMAGNETIC STORM', time: s.startTime, detail: `Kp Index: ${s.allKpIndex?.length ? Math.max(...s.allKpIndex.map(k => k.kpIndex)) : 'N/A'}`, icon: '🌊' }) },
-  { path: "CME", label: "Coronal mass ejections", keep: 2, map: c => ({ type: 'CORONAL MASS EJECTION', time: c.startTime, detail: c.note?.slice(0, 80) || 'Detected', icon: '💫' }) },
+  { path: "flr", label: "Solar flares", keep: 3, map: f => ({ type: 'SOLAR FLARE', time: f.beginTime, detail: `Class ${f.classType || 'N/A'}`, icon: '☀️' }) },
+  { path: "gst", label: "Geomagnetic storms", keep: 2, map: s => ({ type: 'GEOMAGNETIC STORM', time: s.startTime, detail: `Kp Index: ${s.allKpIndex?.length ? Math.max(...s.allKpIndex.map(k => k.kpIndex)) : 'N/A'}`, icon: '🌊' }) },
+  { path: "cme", label: "Coronal mass ejections", keep: 2, map: c => ({ type: 'CORONAL MASS EJECTION', time: c.startTime, detail: c.note?.slice(0, 80) || 'Detected', icon: '💫' }) },
 ];
 export const loadSpaceWeather = async getJson => {
-  const start = dayIn("UTC", new Date(Date.now() - 7 * 24 * HOUR)), end = dayIn("UTC");
+  // The cache returns DONKI's default of 30 days.
+  const start = Date.now() - 7 * 24 * HOUR;
   const results = await Promise.allSettled(SPACE_WEATHER.map(async s => {
-    const list = await getJson(`https://api.nasa.gov/DONKI/${s.path}?startDate=${start}&endDate=${end}&api_key=${CONFIG.nasaKey}`);
+    const list = await getJson(`/api/nasa/${s.path}`);
     if (!Array.isArray(list)) throw new Error(`${s.path}: no list`);
-    return list.slice(-s.keep).map(s.map);
+    return list.map(s.map).filter(e => new Date(e.time) >= start).slice(-s.keep);
   }));
   const failed = results.filter(r => r.status === "rejected");
   if (failed.length === results.length) throw failed[0].reason;

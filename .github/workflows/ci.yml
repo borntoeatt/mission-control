@@ -26,10 +26,11 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
-  # Proves that the image still builds. docker.yml pushes it, from main only.
+  # Proves that the image still builds and that its API cache works. docker.yml pushes it, from main only.
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: docker build .
+      - run: docker build -t mission-control .
+      - run: nginx/test.sh mission-control

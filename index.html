@@ -63,19 +63,6 @@
     .clock-time { font-size: 20px; font-family: 'Orbitron', sans-serif; color: #8892a4; }
     .clock-time.primary { color: #00ffc8; text-shadow: 0 0 10px #00ffc844; }
 
-    .service-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #0b1018; border-radius: 4px; border: 1px solid #151d28; margin-bottom: 6px; }
-    .service-row:last-child { margin-bottom: 0; }
-    .service-name { font-size: 12px; color: #c0c8d4; display: flex; align-items: center; gap: 8px; }
-    .service-badge { font-size: 9px; letter-spacing: 1px; padding: 2px 8px; border-radius: 3px; font-family: 'Orbitron', sans-serif; font-weight: 600; }
-    .service-badge.up { background: #22c55e22; color: #22c55e; border: 1px solid #22c55e44; }
-    .service-badge.down { background: #ef444422; color: #ef4444; border: 1px solid #ef444444; }
-    .service-badge.checking { background: #f59e4222; color: #f59e42; border: 1px solid #f59e4244; }
-    .service-latency { font-size: 11px; color: #556; }
-    .service-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
-    .service-dot.up { background: #22c55e; box-shadow: 0 0 4px #22c55e; }
-    .service-dot.down { background: #ef4444; box-shadow: 0 0 4px #ef4444; }
-    .service-dot.checking { background: #f59e42; animation: pulse 1s infinite; }
-
     .iss-info { display: flex; gap: 20px; margin-top: 10px; flex-wrap: wrap; }
 
     .quake-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #0b1018; border-radius: 4px; border: 1px solid #151d28; margin-bottom: 5px; font-size: 11px; }
@@ -170,11 +157,6 @@ const CONFIG = {
   refreshInterval: 5 * 60 * 1000,
   issRefreshInterval: 10 * 1000,
   nasaKey: "DEMO_KEY",
-  services: [
-    { name: "Mailhub", url: "https://mailhub.dporkov.tech/" },
-    { name: "Code Poets Society", url: "https://codepoetssociety.info" },
-    { name: "Mission Control", url: "https://mission-control.dporkov.tech" },
-  ],
   populationBase: 8200000000, populationRate: 2.3,
 };
 const fmt = n => (n < 10 ? `0${n}` : `${n}`);
@@ -387,18 +369,6 @@ function SpaceXCard() {
     </div>):<div style={{color:"#556",fontSize:13}}>{err?"⚠ Failed":"Loading..."}</div>}</Card>);
 }
 
-function ServiceHealth() {
-  const [services,setServices]=useState(CONFIG.services.map(s=>({...s,status:"checking",latency:null})));
-  const check=()=>{CONFIG.services.forEach((svc,idx)=>{const start=performance.now();const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),8000);
-    fetch(svc.url,{mode:'no-cors',signal:ctrl.signal,cache:'no-store'}).then(()=>{clearTimeout(to);const ms=Math.round(performance.now()-start);setServices(p=>{const n=[...p];n[idx]={...svc,status:"up",latency:ms};return n;});}).catch(()=>{clearTimeout(to);setServices(p=>{const n=[...p];n[idx]={...svc,status:"down",latency:null};return n;});});});};
-  useEffect(()=>{check();const iv=setInterval(check,60000);return()=>clearInterval(iv);},[]);
-  const allUp=services.every(s=>s.status==="up"),anyCheck=services.some(s=>s.status==="checking");
-  return (<Card title="Service Health" status={anyCheck?"...":allUp?"LIVE":"ERR"}>
-    {services.map((svc,i)=>(<div className="service-row" key={i}><div className="service-name"><span className={`service-dot ${svc.status}`}/>{svc.name}</div>
-      <div style={{display:'flex',alignItems:'center',gap:10}}>{svc.latency!==null&&<span className="service-latency">{svc.latency}ms</span>}<span className={`service-badge ${svc.status}`}>{svc.status==="up"?"ONLINE":svc.status==="down"?"DOWN":"CHECK"}</span></div></div>))}
-  </Card>);
-}
-
 function PopulationCard() {
   const [pop,setPop]=useState(CONFIG.populationBase);const startRef=useRef(Date.now());
   useEffect(()=>{const iv=setInterval(()=>{setPop(Math.floor(CONFIG.populationBase+((Date.now()-startRef.current)/1000)*CONFIG.populationRate));},500);return()=>clearInterval(iv);},[]);
@@ -443,7 +413,6 @@ const BOOT_LINES = [
   {text:"[NEO] Near-Earth Object Watch ................ OK",type:"ok"},
   {text:"[SOL] NASA DONKI Space Weather ............... OK",type:"ok"},
   {text:"[IMG] NASA APOD ............................. OK",type:"ok"},
-  {text:"[MON] Service Health Check ................... OK",type:"ok"},
   {text:"[CLK] World Clock Sync ...................... OK",type:"ok"},
   {text:"[SYS] All systems nominal. Welcome, operator.",type:"welcome"},
 ];
@@ -462,12 +431,11 @@ function App() {
       <WorldClock />
       <ISSTracker />
       <AstronautsCard />
-      <SpaceXCard />
-      <SunriseSunsetCard />
       <EarthquakeCard />
       <SpaceWeatherCard />
+      <SpaceXCard />
+      <SunriseSunsetCard />
       <NEOCard />
-      <ServiceHealth />
       <PopulationCard />
       <SpaceFactCard />
       <VisitorCard />

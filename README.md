@@ -14,7 +14,6 @@ Homelab ops dashboard pulling live data from free public APIs.
 | NASA APOD | [NASA API](https://api.nasa.gov/) (DEMO_KEY) | on load |
 | Humans in Space | [corquaid ISS APIs](https://github.com/corquaid/international-space-station-APIs) (updated by its maintainer, not real time) | on load |
 | World Clock | Browser JS | 1 sec |
-| Uptime | Simulated (swap with real monitoring) | static |
 
 ## Deploy
 

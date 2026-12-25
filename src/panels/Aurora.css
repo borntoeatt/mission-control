@@ -1,0 +1,23 @@
+.kp-top { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.kp-peak { text-align: right; }
+.kp-label { font-size: 10px; letter-spacing: 1px; color: #8892a4; }
+.kp-value { font-family: 'Orbitron', sans-serif; font-size: 22px; font-weight: 700; line-height: 1.2; color: #e2e8f0; }
+.kp-readout { font-size: 10px; color: #8892a4; margin-bottom: 4px; }
+.kp-chart { position: relative; display: flex; height: 56px; border-bottom: 1px solid #2a3646; outline-offset: 3px; }
+.kp-slot { flex: 1; display: flex; align-items: flex-end; padding: 0 1px; }
+.kp-slot.picked { background: #ffffff14; }
+.kp-bar { width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; }
+/* Green to red like NOAA's Kp plot. Its darkest red (G5) is lost on this card,
+   so the top step is pink. */
+.kp-bar.g0 { background: #22c55e; }
+.kp-bar.g1 { background: #facc15; }
+.kp-bar.g2 { background: #f59e42; }
+.kp-bar.g3 { background: #ff6b35; }
+.kp-bar.g4 { background: #ef4444; }
+.kp-bar.g5 { background: #f472b6; }
+.kp-need { position: absolute; left: 0; right: 0; border-top: 1.5px dashed #8892a4; pointer-events: none; }
+.kp-need span { position: absolute; right: 0; bottom: 100%; padding: 0 0 1px 4px; font-size: 9px; line-height: 1; color: #8892a4; }
+.kp-days { display: flex; height: 12px; margin-top: 3px; }
+.kp-day { flex: 1; width: 0; font-size: 9px; color: #8892a4; white-space: nowrap; }
+.kp-verdict { margin-top: 6px; font-size: 11px; line-height: 1.45; color: #a0aec0; }
+.kp-question { color: #e2e8f0; }

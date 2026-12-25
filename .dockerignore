@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+dist
+coverage
+e2e
+playwright-report
+test-results
+k8s
+k8s.yaml
+argocd-app.yaml
+deploy.sh
+nginx/test.sh
+Dockerfile
+.dockerignore
+.env*
+**/*.md
